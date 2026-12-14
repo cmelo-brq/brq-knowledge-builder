@@ -1,0 +1,20 @@
+---
+description: BRQ Knowledge Base. Use quando o pedido for gerar ou atualizar uma base de conhecimento a partir de uma pasta de documentos (local ou SharePoint sincronizado), "ler a pasta toda", "consolidar os documentos" ou "gerar uma nova versão da base".
+alwaysApply: false
+---
+
+# BRQ Knowledge Base
+
+Esta regra ativa a skill **brq-knowledge-base**. Siga o `SKILL.md` dela à risca:
+
+- `.cursor/skills/brq-knowledge-base/SKILL.md` (instalação recomendada), ou
+- `skills/brq-knowledge-base/SKILL.md` (se o repositório da skill estiver aberto no Cursor).
+
+Antes de começar, leia `references/estrutura-da-base.md` (o contrato da base) e use `scripts/kb.py`
+em todas as fases.
+
+Regras que nunca mudam:
+- A pasta de origem só é lida. Nada é criado, alterado ou apagado nela.
+- A base registra só o que está nas fontes, sempre com a fonte. Nada de deduzir, concluir ou calcular.
+- Versão selada (`v001`, `v002`…) nunca é alterada. Correção gera nova versão.
+- Rode os comandos do script no terminal do Cursor e confira as pendências do `cobertura` antes de selar.

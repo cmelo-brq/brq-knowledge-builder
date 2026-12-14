@@ -1,0 +1,91 @@
+/*
+ * Tokens visuais da BRQ — extraídos de https://www.brq.com/ (variáveis CSS públicas do site).
+ * Para atualizar o visual da página, altere só este arquivo.
+ * Fonte de títulos oficial: Aspekta (não disponível em CDN pública; cai para Inter).
+ */
+:root {
+  /* Paleta */
+  --color-black: #000;
+  --color-white: #fff;
+  --color-purple: #460e78;
+  --color-purple-deep: #22063d;
+  --color-purple-soft: #d6a9fb;
+  --color-purple-wash: #c8b7d7;
+  --color-blue: #5a85cb;
+  --color-blue-deep: #1c3869;
+  --color-blue-soft: #bad3f8;
+  --color-blue-wash: #cedaef;
+  --color-green: #1da669;
+  --color-green-deep: #004b32;
+  --color-green-soft: #a8dcc1;
+  --color-orange: #ee7c38;
+  --color-orange-deep: #3f2418;
+  --color-orange-soft: #ffbb94;
+  --color-danger: #c62828;
+  --color-gray: #626262;
+  --color-gray-50: #fafafa;
+  --color-gray-75: #ececec;
+  --color-gray-100: #cecece;
+  --color-gray-700: #454545;
+  --color-gray-850: #292929;
+  --color-gray-deep: #1f1f1f;
+
+  /* Papéis */
+  --color-primary: var(--color-black);
+  --color-primary-hover: color-mix(in srgb, var(--color-black), var(--color-white) 12%);
+  --color-accent: var(--color-purple);
+  --color-focus: var(--color-purple);
+  --color-bg: var(--color-white);
+  --color-surface: var(--color-gray-50);
+  --color-border: var(--color-gray-100);
+  --color-text: var(--color-black);
+  --color-text-muted: var(--color-gray);
+
+  /* Tipografia */
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Aspekta", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-body-xs: .75rem;
+  --fs-body-sm: .875rem;
+  --fs-body-md: 1rem;
+  --fs-body-lg: 1.125rem;
+  --fs-body-xl: 1.5rem;
+  --fs-heading-md: clamp(1.125rem, 1.05rem + .35vw, 1.25rem);
+  --fs-heading-lg: clamp(1.375rem, 1.25rem + .55vw, 1.5rem);
+  --fs-heading-xxl: clamp(1.875rem, 1.4rem + 1.9vw, 2.5rem);
+  --fs-display-xl: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  --fw-regular: 400;
+  --fw-medium: 450;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-tight: 1.1;
+  --lh-base: 1.25;
+  --lh-loose: 1.4;
+  --lh-relaxed: 1.6;
+  --ls-display: -.02em;
+  --ls-tight: -.5px;
+  --ls-caption: .05em;
+
+  /* Espaços, raios, sombras */
+  --space-2xs: .25rem;
+  --space-xs: .5rem;
+  --space-sm: .75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+  --space-4xl: 6rem;
+  --radius-sm: 4px;
+  --radius-tag: 5.19px;
+  --radius-btn: 6px;
+  --radius-md: 8px;
+  --radius-card: 10px;
+  --radius-media: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px #1212120f;
+  --shadow-md: 0 4px 12px #12121214;
+  --shadow-card: 0px 0px 1px #3031330d, 0px 8px 16px #3031331a;
+  --container-max: 1336px;
+  --ease-settle: cubic-bezier(.2, 0, 0, 1);
+}

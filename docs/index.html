@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BRQ Knowledge Base — skill para Claude</title>
+  <meta name="description" content="Skill do Claude que lê todos os documentos de uma pasta local ou do SharePoint e gera uma base de conhecimento completa, versionada e imutável.">
+  <link rel="canonical" href="https://cmelo-brq.github.io/brq-knowledge-base/">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta name="theme-color" content="#000000">
+
+  <!-- Cartão ao colar o link (WhatsApp, Teams, Slack, LinkedIn, Facebook) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BRQ Knowledge Base">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="https://cmelo-brq.github.io/brq-knowledge-base/">
+  <meta property="og:title" content="BRQ Knowledge Base — todos os seus documentos, numa base só">
+  <meta property="og:description" content="Skill do Claude que lê uma pasta inteira, local ou do SharePoint, e gera uma base de conhecimento versionada, com a fonte de cada informação. Nada inventado, origem intocada.">
+  <meta property="og:image" content="https://cmelo-brq.github.io/brq-knowledge-base/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="BRQ Knowledge Base: todos os seus documentos, numa base só.">
+
+  <!-- Cartão no X/Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BRQ Knowledge Base — todos os seus documentos, numa base só">
+  <meta name="twitter:description" content="Skill do Claude que lê uma pasta inteira, local ou do SharePoint, e gera uma base de conhecimento versionada, com a fonte de cada informação. Nada inventado, origem intocada.">
+  <meta name="twitter:image" content="https://cmelo-brq.github.io/brq-knowledge-base/assets/og-image.png">
+  <meta name="twitter:image:alt" content="BRQ Knowledge Base: todos os seus documentos, numa base só.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/brq-tokens.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-brq" viewBox="164 98 1239 702">
+    <path fill="currentColor" d="M649.4 438.39H649.18V648.36C649.18 652.56 652.58 655.96 656.78 655.96H746.73C750.93 655.96 754.33 652.56 754.33 648.36V344.91H846.52C850.72 344.91 854.12 341.51 854.12 337.31V249.93C854.12 245.57 850.550 242.15 846.19 242.32C739.57 246.38 653.85 331.88 649.38 438.4L649.4 438.39Z"/>
+    <path fill="currentColor" d="M373.63 242.41H268.15V106.43C268.15 102.23 264.75 98.83 260.55 98.83H172.06C167.86 98.83 164.46 102.23 164.46 106.43V146.42C164.46 259.21 255.57 345.15 368.21 345.77L408.15 345.79H418.53C450.03 345.79 475.56 371.33 475.56 402.82V494.76C475.56 526.26 450.02 551.79 418.53 551.79H326.66C295.16 551.79 269.63 526.25 269.63 494.76V379.29C269.63 375.09 266.23 371.69 262.03 371.69H172.08C167.88 371.69 164.48 375.09 164.48 379.29V451.58C164.48 569.53 267.7 664.26 387.34 656.51C486.76 650.07 566.27 571.070 577.63 472.09C591.9 347.79 495.09 242.4 373.66 242.4L373.63 242.41Z"/>
+    <path fill="currentColor" d="M1096.41 656.02H1201.89V792C1201.89 796.2 1205.29 799.6 1209.49 799.6H1297.98C1302.18 799.6 1305.58 796.2 1305.58 792V752.01C1305.58 571.91 1214.47 553.28 1101.83 552.66L1061.89 552.64H1051.51C1020.01 552.64 994.48 527.1 994.48 495.61V403.67C994.48 372.17 1020.02 346.64 1051.51 346.64H1143.38C1174.88 346.64 1200.41 372.18 1200.41 403.67V519.73C1200.41 523.93 1203.81 527.33 1208.01 527.33H1297.96C1302.16 527.33 1305.56 523.93 1305.56 519.73V446.85C1305.56 328.9 1202.34 234.17 1082.7 241.92C983.28 248.36 903.77 327.36 892.41 426.34C878.14 550.64 974.95 656.03 1096.38 656.03L1096.41 656.02Z"/>
+    <path fill="currentColor" d="M1356.53 289.03C1347.5 289.03 1339.41 287.07 1332.49 283.19C1325.5 279.28 1320 273.69 1316.15 266.57C1312.36 259.55 1310.43 251.25 1310.43 241.89C1310.43 232.53 1312.35 224.22 1316.14 217.14C1319.99 209.96 1325.49 204.34 1332.49 200.42C1339.41 196.55 1347.49 194.58 1356.53 194.58C1365.57 194.58 1373.47 196.54 1380.39 200.42C1387.4 204.34 1392.89 209.97 1396.74 217.14C1400.53 224.22 1402.45 232.54 1402.45 241.89C1402.45 251.24 1400.53 259.54 1396.73 266.57C1392.89 273.68 1387.39 279.27 1380.39 283.19C1373.47 287.06 1365.44 289.03 1356.53 289.03ZM1356.53 203.18C1348.98 203.18 1342.31 204.78 1336.68 207.92C1331.06 211.07 1326.82 215.41 1323.71 221.21C1320.6 227.02 1319.02 233.99 1319.02 241.9C1319.02 249.81 1320.6 256.74 1323.71 262.49C1326.81 268.23 1331.06 272.55 1336.68 275.7C1342.3 278.85 1348.98 280.44 1356.53 280.44C1364.08 280.44 1370.57 278.84 1376.2 275.7C1381.83 272.55 1386.08 268.23 1389.17 262.49C1392.28 256.73 1393.86 249.8 1393.86 241.9C1393.86 234 1392.28 227.02 1389.16 221.21C1386.06 215.42 1381.82 211.08 1376.19 207.93C1370.56 204.78 1363.94 203.19 1356.52 203.19L1356.53 203.18Z"/>
+    <path fill="currentColor" d="M1338.15 226.81V223.86V224.04V217.1H1347.51V265.83H1338.15V226.81Z"/>
+    <path fill="currentColor" d="M1344.74 240.34L1356.53 239.65C1359.77 239.54 1362.17 238.87 1363.73 237.65C1365.29 236.44 1366.07 234.68 1366.07 232.36C1366.07 230.04 1365.29 228.34 1363.73 227.24C1362.17 226.14 1359.77 225.59 1356.53 225.59H1344.91L1346.82 217.09H1356.53C1362.77 217.09 1367.57 218.39 1370.93 220.99C1374.28 223.59 1375.96 227.32 1375.96 232.18C1375.96 237.04 1374.28 240.48 1370.93 243.19C1367.58 245.91 1362.78 247.44 1356.53 247.79L1344.74 248.48V240.33V240.34Z"/>
+    <path fill="currentColor" d="M1354.45 246.06L1363.82 244.67C1368.21 251.03 1372.2 258.08 1375.79 265.83H1365.21C1362.44 258.89 1358.85 252.3 1354.46 246.06H1354.45Z"/>
+  </symbol>
+</svg>
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="#topo" aria-label="BRQ Knowledge Base, início">
+      <svg role="img" aria-label="BRQ"><use href="#logo-brq"/></svg>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-name">Knowledge Base</span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#o-que-e">O que é</a>
+      <a href="#por-que-usar">Por que usar</a>
+      <a href="#exemplo">Exemplo</a>
+      <a href="#a-base">A base</a>
+      <a href="#instalacao">Instalação</a>
+      <a href="#como-usar">Como usar</a>
+    </nav>
+    <a class="btn btn-primary" href="https://github.com/cmelo-brq/brq-knowledge-base">GitHub</a>
+  </div>
+</header>
+
+<main id="topo">
+  <section class="hero">
+    <div class="container">
+      <span class="tag">Skill para Claude · Base de conhecimento</span>
+      <h1>Todos os seus documentos, numa base só.</h1>
+      <p class="lead">Lê tudo o que existe numa pasta, local ou do SharePoint, e transforma numa base de conhecimento organizada, com a fonte de cada informação. Nada é inventado, e cada versão fica guardada para sempre.</p>
+      <div class="actions">
+        <a class="btn btn-light" href="#instalacao">Instalar a skill →</a>
+        <a class="btn btn-ghost" href="https://github.com/cmelo-brq/brq-knowledge-base">Ver o repositório</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong>40+</strong><span>tipos de arquivo lidos: Office, PDF, e-mails, imagens, diagramas</span></div>
+        <div><strong>12</strong><span>tipos de informação organizados: temas, números, datas, tabelas…</span></div>
+        <div><strong>0</strong><span>alterações na pasta de origem: ela só é lida</span></div>
+        <div><strong>v001…</strong><span>versões completas e seladas, que nunca mudam</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="o-que-e">
+    <div class="container">
+      <p class="eyebrow">O que é</p>
+      <h2>Uma pasta cheia de documentos vira uma base que o Claude consulta.</h2>
+      <p class="section-intro">Você aponta uma pasta, no seu computador ou no SharePoint. A skill lê tudo o que está lá dentro e organiza numa base de conhecimento: cada informação no seu lugar e com a indicação do documento e da página de onde veio. Depois, é só perguntar.</p>
+      <div class="cards">
+        <div class="card"><div class="icon i-purple">01</div><h3>Lê tudo</h3><p>Word, Excel, PowerPoint, PDF (até digitalizado), e-mails com anexos, imagens, diagramas, arquivos .zip e todas as subpastas.</p></div>
+        <div class="card"><div class="icon i-blue">02</div><h3>Organiza</h3><p>Separa por assunto e reúne pessoas, números, datas, tabelas e diagramas, para você achar a informação sem abrir arquivo por arquivo.</p></div>
+        <div class="card"><div class="icon i-green">03</div><h3>Não inventa</h3><p>Só registra o que está escrito. Se dois documentos dizem coisas diferentes, os dois lados aparecem. Se algo não está em lugar nenhum, a base diz isso.</p></div>
+        <div class="card"><div class="icon i-orange">04</div><h3>Guarda versões</h3><p>Cada geração vira uma versão fechada (v001, v002…) que nunca muda. Dá para saber o que a base dizia em cada data.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block surface" id="por-que-usar">
+    <div class="container">
+      <p class="eyebrow">Por que usar</p>
+      <h2>Menos tempo procurando, mais confiança na resposta.</h2>
+      <div class="principles">
+        <div><h3>Resposta mais rápida</h3><p>A informação já está organizada por assunto. Em vez de abrir dezenas de arquivos, você pergunta e recebe a resposta com a fonte.</p></div>
+        <div><h3>Menos tokens, menor custo</h3><p>O Claude não precisa reler todos os PDFs e planilhas a cada pergunta: ele lê só o trecho da base que responde. A economia cresce com o tamanho da pasta e com o número de perguntas.</p></div>
+        <div><h3>Resposta que dá para conferir</h3><p>Toda informação aponta o documento e o local exato: página, slide, aba ou célula. Qualquer pessoa confere em segundos.</p></div>
+        <div><h3>Nada se perde</h3><p>Uma verificação confere se todo documento foi lido. O que não deu para ler aparece na lista de pendências, com o motivo.</p></div>
+        <div><h3>Histórico que não muda</h3><p>Versão fechada é somente leitura e tem um selo de verificação. Se alguém alterar um arquivo, o selo acusa.</p></div>
+        <div><h3>Seus documentos protegidos</h3><p>A pasta de origem só é lida, nunca alterada. Senhas, tokens e dados pessoais sensíveis aparecem mascarados. A base fica na pasta que você escolher.</p></div>
+      </div>
+      <div class="versus">
+        <div><h3>Sem a base</h3><ul>
+          <li>Abrir arquivo por arquivo para achar uma informação</li>
+          <li>O Claude relê os mesmos documentos a cada conversa</li>
+          <li>Difícil saber de onde veio um número</li>
+          <li>Versões diferentes do mesmo assunto passam despercebidas</li>
+        </ul></div>
+        <div class="com"><h3>Com a base</h3><ul>
+          <li>Pergunta em linguagem natural, resposta em segundos</li>
+          <li>O Claude consulta só o trecho certo da base</li>
+          <li>Cada resposta traz documento e página</li>
+          <li>Divergências entre documentos ficam lado a lado</li>
+        </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="como-funciona">
+    <div class="container narrow">
+      <p class="eyebrow">Como funciona</p>
+      <h2>Sete fases, da pasta à base selada.</h2>
+      <ol class="steps">
+        <li><span class="num">FASE 0</span><div><h3>Obter os documentos</h3><p>Uma pasta local ou do SharePoint (sincronizada pelo OneDrive ou por conector). A pasta não é alterada.</p></div></li>
+        <li><span class="num">FASE 1</span><div><h3>Inventário</h3><p>Todos os arquivos são listados, inclusive dentro de .zip e anexos de e-mail. Da segunda vez em diante, a skill mostra o que é novo, o que mudou e o que saiu.</p></div></li>
+        <li><span class="num">FASE 2</span><div><h3>Extração</h3><p>Um script tira o texto integral, as tabelas e as imagens de cada arquivo. Páginas digitalizadas e slides são conferidos como imagem.</p></div></li>
+        <li><span class="num">FASE 3</span><div><h3>Leitura e transcrição</h3><p>Cada documento ganha uma versão organizada e fiel ao original, com a posição de cada trecho.</p></div></li>
+        <li><span class="num">FASE 4</span><div><h3>Registros e tabelas</h3><p>Pessoas e áreas, termos, números, datas, tabelas em Excel, imagens e divergências entre documentos.</p></div></li>
+        <li><span class="num">FASE 5</span><div><h3>Escrever a base</h3><p>Temas com tudo o que os documentos dizem sobre cada assunto, com a fonte de cada frase, e os arquivos gerais por último.</p></div></li>
+        <li><span class="num">FASE 6</span><div><h3>Cobertura, selo e fechamento</h3><p>A versão só é fechada quando todo documento foi coberto ou tem o motivo registrado. Depois disso, fica somente leitura.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block surface" id="exemplo">
+    <div class="container">
+      <p class="eyebrow">Exemplo do começo ao fim</p>
+      <h2>Da pasta às respostas, num caso fictício.</h2>
+      <p class="section-intro">O projeto Atlas tem uma pasta no SharePoint com 120 arquivos: contratos, atas, planilhas de custos, apresentações de status e e-mails.</p>
+      <ol class="flow">
+        <li><span class="num">1 · Você pede</span><p>"Gere a base de conhecimento kb-projeto-atlas a partir da pasta do projeto Atlas."</p></li>
+        <li><span class="num">2 · A skill lê</span><p>Lê os 120 arquivos, olha as páginas que são imagem e monta a base ao lado da pasta, sem mexer nela.</p></li>
+        <li><span class="num">3 · Você recebe</span><p><code>kb-projeto-atlas@v001</code>: 14 temas, 210 números, 85 datas, 32 tabelas em Excel, 3 divergências e 2 arquivos que não deram para ler, com o motivo.</p></li>
+        <li><span class="num">4 · Você pergunta</span><p>Num chat com acesso à base, pergunte o que precisar. Exemplos abaixo.</p></li>
+      </ol>
+      <h3 style="margin-top: var(--space-2xl)">Perguntas e o tipo de resposta que a base dá</h3>
+      <div class="qa">
+        <div class="qa-item"><p class="qa-q">Qual é o orçamento aprovado do projeto?</p><p class="qa-a">R$ 2,4 milhões (CAPEX 2026), segundo o plano do projeto <cite>[FNT-004 p.2]</cite>. Atenção: a apresentação de status de março cita R$ 2,5 milhões <cite>[FNT-031 slide 3]</cite>. A base registra os dois valores <cite>[CNF-001]</cite>.</p></div>
+        <div class="qa-item"><p class="qa-q">Quais prazos foram adiados?</p><p class="qa-a">O go-live passou de 30/06/2027 para 31/07/2027, decidido na reunião de 10/03/2026 <cite>[FNT-012 p.1]</cite>.</p></div>
+        <div class="qa-item"><p class="qa-q">Quem é o responsável pela migração de dados?</p><p class="qa-a">Nenhum documento da pasta informa. A base diz quando não sabe, em vez de inventar.</p></div>
+        <div class="qa-item"><p class="qa-q">O que mudou entre a v001 e a v002?</p><p class="qa-a">3 documentos novos, 1 alterado (o cronograma) e 1 removido. A lista está em <cite>01-fontes.md</cite> e no <cite>VERSOES.md</cite>.</p></div>
+      </div>
+      <p class="note" style="margin-top: var(--space-2xl)"><strong>Sobre a precisão:</strong> a base registra exatamente o que está nos documentos, com a fonte de cada item, e confere se nenhum ficou de fora. A resposta depende do que os documentos dizem: se estiverem errados ou desatualizados, a base mostra isso como está, sem corrigir.</p>
+    </div>
+  </section>
+
+  <section class="block" id="a-base">
+    <div class="container">
+      <p class="eyebrow">A base de conhecimento</p>
+      <h2>Uma pasta <code>kb-&lt;nome&gt;</code>, com uma subpasta por versão.</h2>
+      <p class="section-intro">Criada ao lado da pasta de origem, nunca dentro dela. Mesma estrutura para qualquer conjunto de documentos, para que o Claude saiba sempre onde procurar.</p>
+      <div class="kb-grid">
+        <div class="kb-item"><code>00-LEIA-PRIMEIRO</code><span>Porta de entrada e guia de consulta</span></div>
+        <div class="kb-item"><code>01-fontes</code><span>Lista dos documentos e o que mudou</span></div>
+        <div class="kb-item"><code>fontes/</code><span>Cada documento organizado, mais o texto integral</span></div>
+        <div class="kb-item"><code>02-temas</code><span>Índice dos assuntos</span></div>
+        <div class="kb-item"><code>temas/</code><span>Tudo sobre cada assunto, com a fonte</span></div>
+        <div class="kb-item"><code>03-entidades</code><span>Pessoas, áreas, empresas, sistemas, projetos</span></div>
+        <div class="kb-item"><code>04-glossario</code><span>Termos e siglas</span></div>
+        <div class="kb-item"><code>05-numeros</code><span>Valores com unidade, data e fonte</span></div>
+        <div class="kb-item"><code>06-cronologia</code><span>Eventos, prazos e marcos</span></div>
+        <div class="kb-item"><code>07-tabelas</code><span>Tabelas completas em Excel</span></div>
+        <div class="kb-item"><code>08-imagens</code><span>Imagens originais e diagramas em Mermaid</span></div>
+        <div class="kb-item"><code>09-conflitos</code><span>Onde os documentos discordam</span></div>
+        <div class="kb-item"><code>10-bases-importadas</code><span>Bases do Software X-Ray encontradas</span></div>
+        <div class="kb-item"><code>99-cobertura</code><span>O que foi lido e o que não deu</span></div>
+        <div class="kb-item"><code>dados/registros.xlsx</code><span>Todos os catálogos numa planilha</span></div>
+        <div class="kb-item"><code>SELO.json</code><span>Selo da versão, com o código de verificação</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block surface" id="familia">
+    <div class="container">
+      <p class="eyebrow">Família de skills BRQ</p>
+      <h2>Código, documentos e, depois, os entregáveis.</h2>
+      <p class="section-intro">As skills da família seguem a mesma filosofia: só fatos, com fonte e estrutura fixa. Assim as bases podem ser usadas juntas.</p>
+      <div class="cards">
+        <div class="card"><div class="icon i-blue">01</div><h3>Software X-Ray</h3><p>Lê o código de qualquer sistema e gera a base <code>xray-&lt;projeto&gt;</code>. <a href="https://cmelo-brq.github.io/brq-software-xray/">Conhecer →</a></p></div>
+        <div class="card"><div class="icon i-purple">02</div><h3>Knowledge Base</h3><p>Lê os documentos de uma pasta e gera a base <code>kb-&lt;nome&gt;</code>. Se encontrar uma base do Software X-Ray, ela entra inteira.</p></div>
+        <div class="card"><div class="icon i-green">03</div><h3>Em breve</h3><p>Uma skill que usa as duas bases para gerar os documentos que as equipes mais pedem.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="instalacao">
+    <div class="container">
+      <p class="eyebrow">Instalação</p>
+      <h2>Instale em poucos minutos.</h2>
+      <p class="section-intro">Requisitos: Python 3.8 ou superior e o comando <code>pip install openpyxl pypdf</code>. Opcionais: LibreOffice (arquivos antigos do Office e slides como imagem) e Poppler (PDFs digitalizados).</p>
+      <div class="install-grid">
+        <div>
+          <h3>Claude Code, como plugin <span class="badge-rec">Recomendado</span></h3>
+          <p>No Claude Code, rode os dois comandos:</p>
+          <div class="code-block"><button class="copy" type="button">Copiar</button><pre><code>/plugin marketplace add cmelo-brq/brq-knowledge-base
+/plugin install brq-knowledge-base@brq-knowledge-base</code></pre></div>
+          <h3>Claude Code, cópia manual</h3>
+          <p>Copie a pasta <code>skills/brq-knowledge-base</code> do repositório para:</p>
+          <div class="code-block"><button class="copy" type="button">Copiar</button><pre><code>~/.claude/skills/brq-knowledge-base</code></pre></div>
+        </div>
+        <div>
+          <h3>Claude.ai (Desktop e web)</h3>
+          <ol>
+            <li>Baixe o repositório e compacte a pasta <code>skills/brq-knowledge-base</code> em um <code>.zip</code>, com o <code>SKILL.md</code> dentro.</li>
+            <li>Em <strong>Configurações → Capacidades → Skills</strong>, envie o <code>.zip</code>.</li>
+            <li>No chat, conecte a pasta ou envie os documentos compactados.</li>
+          </ol>
+          <h3>OpenAI Codex e Cursor</h3>
+          <p>A mesma skill funciona nos dois. As instruções estão na pasta <code>integracoes/</code> do repositório.</p>
+          <p class="note">O Claude Code é o ambiente mais indicado: lê pastas grandes diretamente e pode dividir a leitura entre subagentes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block surface" id="como-usar">
+    <div class="container narrow">
+      <p class="eyebrow">Como usar</p>
+      <h2>Peça em linguagem natural.</h2>
+      <h3>Para gerar a base</h3>
+      <div class="prompts">
+        <div class="prompt">Gere a base de conhecimento kb-projeto-atlas a partir de <code>C:\Clientes\Atlas</code></div>
+        <div class="prompt">Leia a pasta do SharePoint do contrato (sincronizada no meu OneDrive) e monte a base</div>
+        <div class="prompt">Entraram documentos novos: gere uma nova versão da <code>kb-projeto-atlas</code></div>
+      </div>
+      <h3 style="margin-top: var(--space-2xl)">Para usar a base</h3>
+      <p>Abra um chat do Claude com acesso à pasta <code>kb-&lt;nome&gt;</code>, ou envie a versão para um projeto, e peça o que precisar:</p>
+      <div class="prompts">
+        <div class="prompt">Monte uma apresentação com o status do projeto usando a kb-projeto-atlas@v003</div>
+        <div class="prompt">Faça um relatório dos custos por fase, com a fonte de cada valor</div>
+        <div class="prompt">Onde os documentos discordam sobre o orçamento?</div>
+        <div class="prompt">Faça uma linha do tempo com todos os marcos e prazos</div>
+      </div>
+      <p class="note" style="margin-top: var(--space-2xl)"><strong>Confidencialidade:</strong> a base contém o conteúdo dos documentos lidos. Compartilhe com o mesmo cuidado que os originais.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <svg role="img" aria-label="BRQ"><use href="#logo-brq"/></svg>
+    <span>Knowledge Base</span>
+    <span class="spacer"></span>
+    <a href="https://cmelo-brq.github.io/brq-software-xray/">Software X-Ray</a>
+    <a href="https://github.com/cmelo-brq/brq-knowledge-base">Repositório no GitHub</a>
+    <a href="https://www.brq.com/">brq.com</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.code-block .copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copiado';
+        setTimeout(function () { btn.textContent = 'Copiar'; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
