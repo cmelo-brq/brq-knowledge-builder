@@ -24,7 +24,7 @@ em `_apoio/extracao.json`, **olhe** a imagem ou a página renderizada.
 | .rar / .7z / .tar | Não abertos | Peça o conteúdo descompactado ou declare LAC |
 | Áudio / vídeo | Não transcritos | Lacuna LAC, a menos que exista transcrição junto |
 | Base do Software X-Ray (`xray_versao` no `00-LEIA-PRIMEIRO.md`), em pasta ou em .zip | Copiada inteira para `importadas/` | Registrar BXI; ler `00-LEIA-PRIMEIRO` e `01-visao-geral`; citar itens como `[BXI-001 RN-012]` |
-| Outra base do BRQ Knowledge Base (`kb-*`) | Copiada a versão atual para `importadas/` | Igual à do Software X-Ray; não misture os IDs dela com os desta base |
+| Outra base do BRQ Knowledge Builder (`kb-*`) | Copiada a versão atual para `importadas/` | Igual à do Software X-Ray; não misture os IDs dela com os desta base |
 
 ## Apresentações exportadas em PDF
 Muitos PDFs de apresentação (PowerPoint, Google Slides, Canva, Figma) trazem em cada página **a imagem do slide

@@ -1,4 +1,4 @@
-# BRQ Knowledge Base — instruções para agentes
+# BRQ Knowledge Builder — instruções para agentes
 
 Este arquivo serve para qualquer agente que leia `AGENTS.md` (OpenAI Codex, Cursor e outros).
 Copie-o para a raiz do projeto onde você vai trabalhar, ou junte o conteúdo ao `AGENTS.md` que já existir.

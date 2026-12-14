@@ -1,9 +1,9 @@
 ---
-description: BRQ Knowledge Base. Use quando o pedido for gerar ou atualizar uma base de conhecimento a partir de uma pasta de documentos (local ou SharePoint sincronizado), "ler a pasta toda", "consolidar os documentos" ou "gerar uma nova versão da base".
+description: BRQ Knowledge Builder. Use quando o pedido for gerar ou atualizar uma base de conhecimento a partir de uma pasta de documentos (local ou SharePoint sincronizado), "ler a pasta toda", "consolidar os documentos" ou "gerar uma nova versão da base".
 alwaysApply: false
 ---
 
-# BRQ Knowledge Base
+# BRQ Knowledge Builder
 
 Esta regra ativa a skill **brq-knowledge-base**. Siga o `SKILL.md` dela à risca:
 

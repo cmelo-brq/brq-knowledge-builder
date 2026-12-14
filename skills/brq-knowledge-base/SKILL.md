@@ -1,9 +1,9 @@
 ---
 name: brq-knowledge-base
-description: BRQ Knowledge Base. Lê tudo o que há numa pasta local ou do SharePoint (Word, Excel, PowerPoint, PDF, e-mails, imagens, diagramas, .zip, subpastas e bases do Software X-Ray) e gera uma base de conhecimento completa, versionada e imutável (pasta kb-nome, versões v001, v002…) em Markdown, Excel, JSON, Mermaid e SVG, sem criar nem deduzir nada. A base serve para depois tirar relatórios, montar apresentações e responder perguntas. Use quando o usuário pedir para "gerar a base de conhecimento", "montar uma base", "consolidar os documentos", "ler a pasta toda", "indexar o SharePoint" ou "gerar uma nova versão da base". Also triggers on "knowledge base from folder", "knowledge base".
+description: BRQ Knowledge Builder. Lê tudo o que há numa pasta local ou do SharePoint (Word, Excel, PowerPoint, PDF, e-mails, imagens, diagramas, .zip, subpastas e bases do Software X-Ray) e gera uma base de conhecimento completa, versionada e imutável (pasta kb-nome, versões v001, v002…) em Markdown, Excel, JSON, Mermaid e SVG, sem criar nem deduzir nada. A base serve para depois tirar relatórios, montar apresentações e responder perguntas. Use quando o usuário pedir para "gerar a base de conhecimento", "montar uma base", "consolidar os documentos", "ler a pasta toda", "indexar o SharePoint" ou "gerar uma nova versão da base". Also triggers on "knowledge base from folder", "knowledge base".
 ---
 
-# BRQ Knowledge Base
+# BRQ Knowledge Builder
 
 Transforma **todo** o conteúdo de uma pasta (local ou SharePoint, com subpastas) numa **base de
 conhecimento** para o Claude: organizada, com a fonte de cada informação, versionada e imutável.
@@ -17,7 +17,7 @@ fontes precisa estar na base.
 extrai e organiza o que existe. Relatórios e apresentações são feitos depois, por quem consulta a base.
 
 **Família de skills BRQ:** esta skill é irmã do **BRQ Software X-Ray**. O Software X-Ray lê **código** e gera
-`xray-<projeto>`; o BRQ Knowledge Base lê **documentos** e gera `kb-<nome>`. As duas bases seguem a mesma
+`xray-<projeto>`; o BRQ Knowledge Builder lê **documentos** e gera `kb-<nome>`. As duas bases seguem a mesma
 filosofia (só fatos, com fonte, estrutura fixa) para que uma terceira skill possa consumi-las juntas e gerar
 os documentos que as pessoas pedem. Se a pasta tiver uma base do Software X-Ray (pasta ou .zip), ela entra
 inteira na base de documentos.

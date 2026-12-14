@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BRQ Knowledge Base — ferramenta da base de conhecimento versionada e imutável.
+"""BRQ Knowledge Builder — ferramenta da base de conhecimento versionada e imutável.
 
 Python 3.8+. Bibliotecas opcionais (recomendadas): openpyxl (Excel), pypdf (PDF).
 Ferramentas opcionais: pdftotext/pdftoppm (Poppler), soffice (LibreOffice, para .doc/.xls/.ppt e renderização).
@@ -1864,7 +1864,7 @@ def cmd_descartar(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="BRQ Knowledge Base — base de conhecimento versionada")
+    ap = argparse.ArgumentParser(description="BRQ Knowledge Builder — base de conhecimento versionada")
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("iniciar"); p.add_argument("origem"); p.add_argument("--base", required=True)
     p.add_argument("--origem-url"); p.add_argument("--do-zero", action="store_true")

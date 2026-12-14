@@ -1,4 +1,4 @@
-# BRQ Knowledge Base
+# BRQ Knowledge Builder
 
 📄 Página do projeto: https://cmelo-brq.github.io/brq-knowledge-base/
 
@@ -118,7 +118,7 @@ depois do selo, e o `proteger` devolve a trava de somente leitura quando a base 
 | Skill | Lê | Gera |
 |---|---|---|
 | [BRQ Software X-Ray](https://github.com/cmelo-brq/brq-software-xray) | Código-fonte de qualquer sistema | `xray-<projeto>` |
-| **BRQ Knowledge Base** | Documentos de uma pasta local ou do SharePoint | `kb-<nome>` |
+| **BRQ Knowledge Builder** | Documentos de uma pasta local ou do SharePoint | `kb-<nome>` |
 | *Em breve* | As duas bases | Os documentos que as equipes mais pedem |
 
 As skills seguem a mesma filosofia: só fatos, com fonte e estrutura fixa, para que as bases possam ser usadas juntas.

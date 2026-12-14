@@ -1,4 +1,4 @@
-# BRQ Knowledge Base no Cursor
+# BRQ Knowledge Builder no Cursor
 
 O Cursor usa a mesma skill (pasta com `SKILL.md`, `references/` e `scripts/`). A regra
 `.cursor/rules/brq-knowledge-base.mdc` faz o agente do Cursor encontrar e seguir a skill quando o pedido combinar.

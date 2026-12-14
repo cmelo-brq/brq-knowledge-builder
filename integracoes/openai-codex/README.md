@@ -1,4 +1,4 @@
-# BRQ Knowledge Base no OpenAI Codex
+# BRQ Knowledge Builder no OpenAI Codex
 
 O Codex (CLI, extensão de IDE e app) lê skills no mesmo formato do Claude: uma pasta com `SKILL.md`,
 `references/` e `scripts/`. A skill é a mesma; só muda onde ela fica.
