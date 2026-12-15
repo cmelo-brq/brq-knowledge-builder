@@ -1,6 +1,6 @@
 ---
-name: brq-knowledge-base
-description: BRQ Knowledge Builder. Lê tudo o que há numa pasta local ou do SharePoint (Word, Excel, PowerPoint, PDF, e-mails, imagens, diagramas, .zip, subpastas e bases do Software X-Ray) e gera uma base de conhecimento completa, versionada e imutável (pasta kb-nome, versões v001, v002…) em Markdown, Excel, JSON, Mermaid e SVG, sem criar nem deduzir nada. A base serve para depois tirar relatórios, montar apresentações e responder perguntas. Use quando o usuário pedir para "gerar a base de conhecimento", "montar uma base", "consolidar os documentos", "ler a pasta toda", "indexar o SharePoint" ou "gerar uma nova versão da base". Also triggers on "knowledge base from folder", "knowledge base".
+name: brq-knowledge-builder
+description: BRQ Knowledge Builder. Lê tudo o que há numa pasta local ou do SharePoint (Word, Excel, PowerPoint, PDF, e-mails, imagens, diagramas, .zip, subpastas e bases do Software X-Ray) e gera uma base de conhecimento completa, versionada e imutável (pasta kb-nome, versões v001, v002…) em Markdown, Excel, JSON, Mermaid e SVG, sem criar nem deduzir nada. A base serve para depois tirar relatórios, montar apresentações e responder perguntas. Use quando o usuário pedir para "gerar a base de conhecimento", "montar uma base", "consolidar os documentos", "ler a pasta toda", "indexar o SharePoint" ou "gerar uma nova versão da base". Also triggers on "knowledge base from folder", "knowledge base", "knowledge builder".
 ---
 
 # BRQ Knowledge Builder

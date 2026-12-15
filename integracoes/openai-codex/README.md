@@ -7,14 +7,14 @@ O Codex (CLI, extensão de IDE e app) lê skills no mesmo formato do Claude: uma
 **Para todos os seus projetos** (Windows, PowerShell):
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\.codex\skills" | Out-Null
-Copy-Item -Recurse -Force ".\skills\brq-knowledge-base" "$HOME\.codex\skills\"
+Copy-Item -Recurse -Force ".\skills\brq-knowledge-builder" "$HOME\.codex\skills\"
 ```
 macOS / Linux:
 ```bash
-mkdir -p ~/.codex/skills && cp -R skills/brq-knowledge-base ~/.codex/skills/
+mkdir -p ~/.codex/skills && cp -R skills/brq-knowledge-builder ~/.codex/skills/
 ```
 
-**Só para um projeto:** copie a pasta para `.agents/skills/brq-knowledge-base/` dentro do projeto.
+**Só para um projeto:** copie a pasta para `.agents/skills/brq-knowledge-builder/` dentro do projeto.
 
 **Se a sua versão do Codex ainda não reconhecer skills:** copie `integracoes/AGENTS.md` para a raiz do
 projeto. O Codex lê o `AGENTS.md` e segue o `SKILL.md` a partir dele.

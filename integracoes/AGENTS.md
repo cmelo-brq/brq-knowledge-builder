@@ -9,10 +9,10 @@ Quando o pedido for gerar ou atualizar uma base de conhecimento a partir de uma 
 "gerar uma nova versão da base").
 
 ## O que fazer
-1. Abra e siga **à risca** o arquivo `SKILL.md` da skill `brq-knowledge-base`. Ele fica em um destes lugares:
-   - `~/.codex/skills/brq-knowledge-base/SKILL.md` ou `.agents/skills/brq-knowledge-base/SKILL.md` (Codex);
-   - `.cursor/skills/brq-knowledge-base/SKILL.md` (Cursor);
-   - `skills/brq-knowledge-base/SKILL.md` (cópia do repositório).
+1. Abra e siga **à risca** o arquivo `SKILL.md` da skill `brq-knowledge-builder`. Ele fica em um destes lugares:
+   - `~/.codex/skills/brq-knowledge-builder/SKILL.md` ou `.agents/skills/brq-knowledge-builder/SKILL.md` (Codex);
+   - `.cursor/skills/brq-knowledge-builder/SKILL.md` (Cursor);
+   - `skills/brq-knowledge-builder/SKILL.md` (cópia do repositório).
 2. Antes de começar, leia `references/estrutura-da-base.md` (o contrato da base).
 3. Use o script `scripts/kb.py` em todas as fases: `iniciar`, `extrair`, `tabela`, `cobertura`, `selar`, `verificar`.
 

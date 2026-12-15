@@ -5,10 +5,10 @@ alwaysApply: false
 
 # BRQ Knowledge Builder
 
-Esta regra ativa a skill **brq-knowledge-base**. Siga o `SKILL.md` dela à risca:
+Esta regra ativa a skill **brq-knowledge-builder**. Siga o `SKILL.md` dela à risca:
 
-- `.cursor/skills/brq-knowledge-base/SKILL.md` (instalação recomendada), ou
-- `skills/brq-knowledge-base/SKILL.md` (se o repositório da skill estiver aberto no Cursor).
+- `.cursor/skills/brq-knowledge-builder/SKILL.md` (instalação recomendada), ou
+- `skills/brq-knowledge-builder/SKILL.md` (se o repositório da skill estiver aberto no Cursor).
 
 Antes de começar, leia `references/estrutura-da-base.md` (o contrato da base) e use `scripts/kb.py`
 em todas as fases.

@@ -1,6 +1,6 @@
 # BRQ Knowledge Builder
 
-📄 Página do projeto: https://cmelo-brq.github.io/brq-knowledge-base/
+📄 Página do projeto: https://cmelo-brq.github.io/brq-knowledge-builder/
 
 **Uma pasta cheia de documentos vira uma base que o Claude consulta.**
 
@@ -50,15 +50,15 @@ imagem) e Poppler (`pdftoppm`, para PDFs digitalizados).
 
 ### Claude Code, como plugin (recomendado)
 ```
-/plugin marketplace add cmelo-brq/brq-knowledge-base
-/plugin install brq-knowledge-base@brq-knowledge-base
+/plugin marketplace add cmelo-brq/brq-knowledge-builder
+/plugin install brq-knowledge-builder@brq-knowledge-builder
 ```
 
 ### Claude Code, cópia manual
-Copie a pasta `skills/brq-knowledge-base` para `~/.claude/skills/` (Windows: `%USERPROFILE%\.claude\skills\`).
+Copie a pasta `skills/brq-knowledge-builder` para `~/.claude/skills/` (Windows: `%USERPROFILE%\.claude\skills\`).
 
 ### Claude.ai (Desktop e web)
-1. Compacte a pasta `skills/brq-knowledge-base` num `.zip` (a pasta inteira, com o `SKILL.md` dentro).
+1. Compacte a pasta `skills/brq-knowledge-builder` num `.zip` (a pasta inteira, com o `SKILL.md` dentro).
 2. Em **Configurações → Capacidades → Skills**, envie o `.zip`.
 3. No chat, conecte a pasta ou envie os documentos compactados.
 
@@ -128,7 +128,7 @@ As skills seguem a mesma filosofia: só fatos, com fonte e estrutura fixa, para 
 .claude-plugin/            plugin.json e marketplace.json
 docs/                      página do GitHub Pages (com cartão para links compartilhados)
 integracoes/               versões para OpenAI Codex e Cursor
-skills/brq-knowledge-base/
+skills/brq-knowledge-builder/
 ├── SKILL.md               instruções da skill
 ├── references/            contrato da base, guia de formatos e modelos dos arquivos
 └── scripts/kb.py          inventário, extração, Excel, cobertura, selo e verificação

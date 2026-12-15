@@ -1,11 +1,11 @@
 {
-  "name": "brq-knowledge-base",
+  "name": "brq-knowledge-builder",
   "owner": {
     "name": "BRQ"
   },
   "plugins": [
     {
-      "name": "brq-knowledge-base",
+      "name": "brq-knowledge-builder",
       "source": "./",
       "description": "Gera uma base de conhecimento versionada e imutável a partir de todos os documentos de uma pasta local ou do SharePoint."
     }
