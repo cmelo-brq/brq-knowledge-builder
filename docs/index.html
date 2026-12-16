@@ -108,7 +108,7 @@
         <div><h3>Resposta mais rápida</h3><p>A informação já está organizada por assunto. Em vez de abrir dezenas de arquivos, você pergunta e recebe a resposta com a fonte.</p></div>
         <div><h3>Menos tokens, menor custo</h3><p>O Claude não precisa reler todos os PDFs e planilhas a cada pergunta: ele lê só o trecho da base que responde. A economia cresce com o tamanho da pasta e com o número de perguntas.</p></div>
         <div><h3>Resposta que dá para conferir</h3><p>Toda informação aponta o documento e o local exato: página, slide, aba ou célula. Qualquer pessoa confere em segundos.</p></div>
-        <div><h3>Nada se perde</h3><p>Uma verificação confere se todo documento foi lido. O que não deu para ler aparece na lista de pendências, com o motivo.</p></div>
+        <div><h3>Nada se perde</h3><p>O script guarda todo o conteúdo de cada documento e confere que nada sumiu nem mudou. O que não deu para guardar precisa ser transcrito ou aparece como lacuna, com o motivo.</p></div>
         <div><h3>Histórico que não muda</h3><p>Versão fechada é somente leitura e tem um selo de verificação. Se alguém alterar um arquivo, o selo acusa.</p></div>
         <div><h3>Seus documentos protegidos</h3><p>A pasta de origem só é lida, nunca alterada. Senhas, tokens e dados pessoais sensíveis aparecem mascarados. A base fica na pasta que você escolher.</p></div>
       </div>
@@ -136,10 +136,10 @@
       <ol class="steps">
         <li><span class="num">FASE 0</span><div><h3>Obter os documentos</h3><p>Uma pasta local ou do SharePoint (sincronizada pelo OneDrive ou por conector). A pasta não é alterada.</p></div></li>
         <li><span class="num">FASE 1</span><div><h3>Inventário</h3><p>Todos os arquivos são listados, inclusive dentro de .zip e anexos de e-mail. Da segunda vez em diante, a skill mostra o que é novo, o que mudou e o que saiu.</p></div></li>
-        <li><span class="num">FASE 2</span><div><h3>Extração</h3><p>Um script tira o texto integral, as tabelas e as imagens de cada arquivo. Páginas digitalizadas e slides são conferidos como imagem.</p></div></li>
-        <li><span class="num">FASE 3</span><div><h3>Leitura e transcrição</h3><p>Cada documento ganha uma versão organizada e fiel ao original, com a posição de cada trecho.</p></div></li>
+        <li><span class="num">FASE 2</span><div><h3>Extração</h3><p>Um script guarda, sem perda, o texto integral, as tabelas completas, as páginas digitalizadas e as imagens de cada arquivo, com um código de verificação para cada um.</p></div></li>
+        <li><span class="num">FASE 3</span><div><h3>Leitura</h3><p>O Claude lê cada documento uma vez e anota o resumo, os assuntos, as pessoas, os números e as datas. Só olha imagens quando o conteúdo existe apenas nelas.</p></div></li>
         <li><span class="num">FASE 4</span><div><h3>Registros e tabelas</h3><p>Pessoas e áreas, termos, números, datas, tabelas em Excel, imagens e divergências entre documentos.</p></div></li>
-        <li><span class="num">FASE 5</span><div><h3>Escrever a base</h3><p>Temas com tudo o que os documentos dizem sobre cada assunto, com a fonte de cada frase, e os arquivos gerais por último.</p></div></li>
+        <li><span class="num">FASE 5</span><div><h3>Escrever a base</h3><p>Temas com o resumo de cada assunto e onde ele aparece em cada documento, com a fonte de cada frase, e os arquivos gerais por último.</p></div></li>
         <li><span class="num">FASE 6</span><div><h3>Cobertura, selo e fechamento</h3><p>A versão só é fechada quando todo documento foi coberto ou tem o motivo registrado. Depois disso, fica somente leitura.</p></div></li>
       </ol>
     </div>

@@ -7,6 +7,11 @@ IDs. Se um tema não aparece nas fontes, o arquivo existe mesmo assim e diz isso
 
 Versão do contrato: **1.0** (vai no frontmatter de todo arquivo como `kb_versao`).
 
+**Divisão do trabalho.** O conteúdo literal das fontes é guardado pelo script (`kb.py extrair`), sem
+perda e com SHA-256: texto em `fontes/integral/`, tabelas completas em `fontes/tabelas/`, páginas sem texto
+em `fontes/paginas/`, imagens em `midia/`. Os arquivos `.md` escritos pelo Claude são o **índice** desse
+conteúdo (resumos, temas, registros, conflitos, com citação) e **não** repetem o texto das fontes.
+
 ---
 
 ## 1. Princípio: extrair, nunca criar
@@ -72,21 +77,23 @@ Regras:
 vNNN/
 ├── 00-LEIA-PRIMEIRO.md          porta de entrada: o que a base cobre e como consultá-la
 ├── 01-fontes.md                 catálogo de todas as fontes (FNT-xxx) e o que mudou nesta versão
-├── 02-temas.md                  índice dos temas (TEM-xxx) com resumo factual de cada um
+├── 02-temas.md                  lista dos temas (TEM-xxx) com resumo factual de cada um
 ├── 03-entidades.md              pessoas (por papel), organizações, áreas, sistemas, produtos, projetos, locais (ENT)
 ├── 04-glossario.md              termos, siglas e definições encontrados nas fontes (TER)
 ├── 05-numeros.md                todo valor numérico relevante, com unidade, data-base e escopo (NUM)
 ├── 06-cronologia.md             eventos, prazos e marcos datados (EVT)
 ├── 07-tabelas.md                catálogo das tabelas extraídas para Excel (TAB)
-├── 08-imagens-e-diagramas.md    imagens (IMG) e diagramas (DGR): descrição do que se vê e transcrição
+├── 08-imagens-e-diagramas.md    imagens com conteúdo (IMG) e diagramas (DGR): descrição do que se vê e transcrição
 ├── 09-conflitos.md              pontos em que as fontes se contradizem (CNF), lado a lado
 ├── 10-bases-importadas.md       bases do Software X-Ray ou outras bases kb encontradas na origem (BXI)
-├── 99-cobertura.md              gerado pelo script: fontes cobertas, pendências e lacunas (LAC)
+├── 99-cobertura.md              gerado pelo script: fontes cobertas, pendências, imagens não descritas e lacunas (LAC)
 ├── fontes/
-│   ├── FNT-001-<slug>.md        transcrição estruturada e fiel de cada fonte
-│   └── integral/FNT-001.txt     texto integral extraído automaticamente (para citação literal)
+│   ├── integral/FNT-001.txt     gerado pelo script: texto literal completo de cada fonte (para citação literal)
+│   ├── tabelas/FNT-001/*.csv    gerado pelo script: cada tabela da fonte, completa
+│   ├── paginas/FNT-001/p-NNN.png  gerado pelo script: páginas de PDF sem texto (escaneadas)
+│   └── FNT-001-<slug>.md        só quando há o que o script não guardou como texto: transcrição dessa parte
 ├── temas/
-│   └── TEM-001-<slug>.md        tudo o que as fontes dizem sobre um assunto, com citação
+│   └── TEM-001-<slug>.md        índice de um assunto: resumo e onde está cada parte nas fontes, com citação
 ├── dados/
 │   ├── TAB-001-<slug>.xlsx      uma tabela por arquivo: aba "dados" + aba "_origem"
 │   └── registros.xlsx           gerado pelo script: fontes, entidades, glossário, números, cronologia… em abas
@@ -97,15 +104,23 @@ vNNN/
 │   └── <nome-da-base>/          cópia integral de cada base importada (Software X-Ray ou outra kb), sem reescrever
 ├── _apoio/                    arquivos de máquina
 │   ├── inventario.json          todas as fontes, com hash e situação (nova, alterada…)
-│   ├── extracao.json            resultado da extração automática de cada fonte
+│   ├── extracao.json            extração de cada fonte: SHA-256 do que foi guardado e o que faltou guardar
 │   ├── midia.json               imagens por hash → IMG-xxx (mantém IDs entre versões)
 │   ├── indice.json              todos os IDs da base: tipo, título, arquivo, fontes
 │   └── manifesto.json           gerado no selo: SHA-256 de cada arquivo
 └── SELO.json                    gerado no selo: versão, data, hash do manifesto, versão anterior
 ```
 
-Durante o rascunho existe também `_trabalho/` (tabelas em CSV, páginas renderizadas, arquivos
-descompactados). Ela é apagada no selo.
+Durante o rascunho existe também `_trabalho/` (renderizações sob demanda, mosaicos, arquivos
+descompactados). Ela é apagada no selo; nada que a base precise fica nela.
+
+**Garantia de não perda.** O `kb.py cobertura` (e o `selar`, que o executa) só deixa selar se:
+1. todo arquivo guardado pelo script existe e tem o mesmo SHA-256 da extração;
+2. toda imagem em `midia/` existe e tem o SHA-256 registrado em `_apoio/midia.json`;
+3. toda base importada está completa em `importadas/`;
+4. toda fonte cujo conteúdo o script não conseguiu guardar (extração falhou ou parcial, página sem texto
+   que não pôde virar imagem, arquivo sem conteúdo reconhecido) tem a transcrição dessa parte em
+   `fontes/FNT-xxx-<slug>.md` ou uma lacuna `LAC` declarada.
 
 Os modelos de cada arquivo estão em `references/modelos/`. Seções sem conteúdo ficam com a frase
 "Não encontrado nas fontes desta versão."
@@ -144,14 +159,14 @@ Tabelas auxiliares (relações, referências) não começam pela coluna `ID`.
 
 | Prefixo | O que identifica | Arquivo dono |
 |---|---|---|
-| `FNT-` | Fonte (arquivo, página do SharePoint, e-mail, item dentro de um .zip) | `01-fontes` (+ `fontes/FNT-xxx-*.md`) |
+| `FNT-` | Fonte (arquivo, página do SharePoint, e-mail, item dentro de um .zip) | `01-fontes` (+ `fontes/FNT-xxx-*.md`, quando houver) |
 | `TEM-` | Tema / assunto | `02-temas` (+ `temas/TEM-xxx-*.md`) |
 | `ENT-` | Entidade: pessoa (papel), organização, área, sistema, produto, projeto, local | `03-entidades` |
 | `TER-` | Termo, sigla ou definição | `04-glossario` |
 | `NUM-` | Número ou indicador | `05-numeros` |
 | `EVT-` | Evento, prazo ou marco datado | `06-cronologia` |
 | `TAB-` | Tabela extraída para Excel | `07-tabelas` (+ `dados/TAB-xxx-*.xlsx`) |
-| `IMG-` | Imagem extraída | `08-imagens-e-diagramas` (+ `midia/`) |
+| `IMG-` | Imagem extraída (o arquivo e o ID são do script; a descrição, quando houver, fica em 08) | `08-imagens-e-diagramas` (+ `midia/`) |
 | `DGR-` | Diagrama transcrito (Mermaid ou SVG) | `08-imagens-e-diagramas` |
 | `CNF-` | Conflito entre fontes | `09-conflitos` |
 | `BXI-` | Base importada (Software X-Ray ou outra kb) | `10-bases-importadas` (+ `importadas/`) |
@@ -189,9 +204,9 @@ Use o formato mais simples que guarda a informação sem perda:
 | Informação | Formato |
 |---|---|
 | Texto, listas, definições, descrições | Markdown |
-| Dados tabulares (linhas × colunas) | Excel `.xlsx` em `dados/` (via `kb.py tabela`); no Markdown, só o catálogo e tabelas pequenas (até ~15 linhas) |
+| Dados tabulares (linhas × colunas) | CSV completo em `fontes/tabelas/` (sempre, pelo script); Excel `.xlsx` em `dados/` (via `kb.py tabela`) para as tabelas que alimentam relatórios; no Markdown, só o catálogo e tabelas pequenas (até ~15 linhas) |
 | Fluxos, organogramas, sequências, estados, relações que estão desenhados nas fontes | Mermaid dentro do Markdown (` ```mermaid `) |
-| Imagem original (foto, print, gráfico, logotipo relevante) | arquivo original em `midia/` + descrição em `08` |
+| Imagem original | arquivo original em `midia/` (sempre, pelo script) + descrição em `08` quando o conteúdo só existe na imagem |
 | Desenho vetorial que veio como vetor (SVG, Visio, draw.io) ou que o Mermaid não representa | `.svg` em `midia/`, fiel ao original |
 | Dados para máquina (índices, inventário, manifesto) | JSON em `_apoio/` |
 
@@ -209,10 +224,11 @@ diagrama a partir de texto corrido.
 - Trecho ilegível: `[ilegível]`. Trecho ambíguo: transcreva e anote `[ambíguo na fonte]`.
 
 ### 8.2 Tudo, sem filtro de importância
-Toda informação das fontes entra na base. A organização pode variar (o detalhe fica em
-`fontes/FNT-xxx`, o consolidado em `temas/`), mas nada é descartado por parecer irrelevante.
-Exceções, sempre listadas em `99-cobertura`: duplicatas exatas, arquivos temporários (`~$*`,
-`Thumbs.db`), elementos puramente decorativos (molduras, fundos, ícones repetidos).
+Toda informação das fontes está na base: o literal completo no que o script guardou (`fontes/integral/`,
+`fontes/tabelas/`, `fontes/paginas/`, `midia/`), o índice nos `.md`. Nada é descartado por parecer
+irrelevante. O índice (temas e registros) cobre todos os assuntos, entidades, números e datas das
+fontes, mas aponta para o literal em vez de copiá-lo. Exceções, sempre listadas em `99-cobertura`:
+arquivos temporários (`~$*`, `Thumbs.db`) e imagens não descritas (que continuam guardadas em `midia/`).
 
 ### 8.3 Ausência é informação
 Diga explicitamente o que **não** está nas fontes: "Nenhuma fonte informa o orçamento de 2027.",
@@ -230,8 +246,10 @@ e o local (`token de API (ab12****) em [FNT-009 p.3]`).
 ### 8.6 Arquivos autossuficientes
 - Frontmatter + primeira linha de contexto em todo arquivo.
 - Cada seção `##` compreensível sozinha.
-- Arquivo com mais de ~1.500 linhas: divida mantendo o prefixo (`fontes/FNT-007-relatorio-parte-2.md`)
+- Arquivo com mais de ~1.500 linhas: divida mantendo o prefixo (`temas/TEM-007-orcamento-parte-2.md`)
   e liste as partes no `00-LEIA-PRIMEIRO`.
+- Nunca edite os arquivos gerados pelo script (`fontes/integral/`, `fontes/tabelas/`, `fontes/paginas/`,
+  `midia/IMG-*`): o `cobertura` confere o SHA-256 de cada um.
 
 ### 8.7 Idioma
 Português do Brasil para a estrutura (títulos, rótulos). O conteúdo transcrito fica no idioma original

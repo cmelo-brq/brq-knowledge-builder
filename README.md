@@ -27,7 +27,7 @@ O projeto Atlas tem uma pasta no SharePoint com 120 arquivos: contratos, atas, p
 apresentações de status e e-mails.
 
 1. **Você pede:** "Gere a base de conhecimento kb-projeto-atlas a partir da pasta do projeto Atlas."
-2. **A skill lê** os 120 arquivos, confere como imagem as páginas que são imagem e monta a base ao lado da pasta, sem mexer nela.
+2. **A skill lê** os 120 arquivos: um script guarda o conteúdo de cada um sem perda (texto, tabelas, páginas escaneadas, imagens) e o Claude monta o índice da base ao lado da pasta, sem mexer nela.
 3. **Você recebe** `kb-projeto-atlas@v001`: 14 temas, 210 números, 85 datas, 32 tabelas em Excel, 3 divergências
    entre documentos e 2 arquivos que não deram para ler, com o motivo.
 4. **Você pergunta**, num chat com acesso à base:
@@ -100,17 +100,17 @@ depois do selo, e o `proteger` devolve a trava de somente leitura quando a base 
 | Arquivo | Conteúdo |
 |---|---|
 | `00-LEIA-PRIMEIRO.md` | Porta de entrada: o que a base cobre e como consultar |
-| `01-fontes.md` + `fontes/` | Lista dos documentos, cada um organizado e o texto integral |
-| `02-temas.md` + `temas/` | Tudo o que os documentos dizem sobre cada assunto, com a fonte |
+| `01-fontes.md` + `fontes/` | Lista dos documentos com o resumo de cada um; texto integral, tabelas completas em CSV e páginas escaneadas, guardados pelo script |
+| `02-temas.md` + `temas/` | Cada assunto: resumo e onde está nos documentos, com a fonte |
 | `03-entidades.md` | Pessoas (por papel), áreas, empresas, sistemas, projetos |
 | `04-glossario.md` | Termos e siglas definidos nos documentos |
 | `05-numeros.md` | Todos os números, com unidade, data-base e fonte |
 | `06-cronologia.md` | Eventos, prazos e marcos |
 | `07-tabelas.md` + `dados/*.xlsx` | Tabelas completas em Excel, e `registros.xlsx` com todos os catálogos |
-| `08-imagens-e-diagramas.md` + `midia/` | Imagens originais, descrição fiel e diagramas em Mermaid |
+| `08-imagens-e-diagramas.md` + `midia/` | Todas as imagens originais; descrição fiel das que têm conteúdo e diagramas em Mermaid |
 | `09-conflitos.md` | Onde os documentos discordam, lado a lado |
 | `10-bases-importadas.md` + `importadas/` | Bases do Software X-Ray encontradas, incluídas inteiras |
-| `99-cobertura.md` | O que foi lido e o que não deu |
+| `99-cobertura.md` | O que foi lido, o que não deu e quais imagens ficaram sem descrição |
 | `_apoio/` | Arquivos de máquina (inventário, índice, manifesto) |
 
 ## Família de skills BRQ

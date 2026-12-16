@@ -13,7 +13,8 @@ resumo: "Porta de entrada da base: o que ela cobre, de onde veio e como consult�
 Base de conhecimento **kb-<nome>@vNNN**, gerada em <data> a partir de <origem: caminho local ou URL do SharePoint>.
 
 ## O que é esta base
-Espelho organizado de **todo** o conteúdo encontrado na origem (<n> fontes). Nada aqui foi criado,
+Espelho organizado de **todo** o conteúdo encontrado na origem (<n> fontes). O conteúdo literal de cada
+fonte está guardado em `fontes/` e `midia/`; os arquivos `.md` são o índice dele. Nada aqui foi criado,
 deduzido ou calculado: cada informação traz a fonte entre colchetes (`[FNT-004 p.3]`). Esta versão é
 selada e imutável; versões anteriores e posteriores estão listadas em `../VERSOES.md`.
 
@@ -23,18 +24,18 @@ selada e imutável; versões anteriores e posteriores estão listadas em `../VER
 ## Como consultar
 | Para… | Use |
 |---|---|
-| Saber quais documentos existem e o que cada um contém | `01-fontes.md` e `fontes/FNT-xxx-*.md` |
-| Citar o texto exato de uma fonte | `fontes/integral/FNT-xxx.txt` |
-| Entender um assunto juntando todas as fontes | `02-temas.md` e `temas/TEM-xxx-*.md` |
+| Saber quais documentos existem e o que cada um contém | `01-fontes.md` |
+| Ler ou citar o texto exato de uma fonte | `fontes/integral/FNT-xxx.txt` (e `fontes/FNT-xxx-*.md`, quando houver transcrição de páginas escaneadas) |
+| Achar onde um assunto aparece em todas as fontes | `02-temas.md` e `temas/TEM-xxx-*.md` |
 | Pessoas, áreas, empresas, sistemas, projetos | `03-entidades.md` |
 | Siglas e definições | `04-glossario.md` |
 | Números para relatórios e apresentações | `05-numeros.md` e a aba "Numeros" de `dados/registros.xlsx` |
 | Datas, prazos, marcos, linha do tempo | `06-cronologia.md` |
-| Dados tabulares completos | `07-tabelas.md` e `dados/TAB-xxx-*.xlsx` |
-| Imagens, gráficos e diagramas | `08-imagens-e-diagramas.md` e `midia/` |
+| Dados tabulares completos | `07-tabelas.md` e `dados/TAB-xxx-*.xlsx`; toda tabela de toda fonte em CSV em `fontes/tabelas/` |
+| Imagens, gráficos e diagramas | `08-imagens-e-diagramas.md` e `midia/`; páginas escaneadas em `fontes/paginas/` |
 | Onde as fontes se contradizem | `09-conflitos.md` |
 | Bases do Software X-Ray ou outras bases kb incluídas | `10-bases-importadas.md` e `importadas/` |
-| O que não pôde ser lido | `99-cobertura.md` |
+| O que não pôde ser lido e quais imagens não foram descritas | `99-cobertura.md` |
 | Todos os IDs em formato de máquina | `_apoio/indice.json` |
 
 ## Temas

@@ -7,37 +7,29 @@ titulo: "<Título da fonte>"
 gerado_em: "AAAA-MM-DD"
 fontes: ["FNT-001"]
 ids: ["FNT-001"]
-resumo: "Transcrição estruturada e fiel de <arquivo>."
+resumo: "Transcrição do que o script não guardou como texto em <arquivo>."
 ---
+
+<!-- Use este arquivo SÓ para o que o script não guardou como texto: páginas escaneadas, imagem que é a
+própria fonte, conteúdo lido por outro meio quando a extração falhou. O texto que já está em
+fontes/integral/FNT-001.txt não é repetido aqui. -->
 
 # FNT-001 — <Título da fonte>
 
-Transcrição estruturada da fonte **FNT-001** (`<caminho na origem>`) na base **kb-<nome>@vNNN**.
-Texto literal completo: `fontes/integral/FNT-001.txt`.
+Transcrição complementar da fonte **FNT-001** (`<caminho na origem>`) na base **kb-<nome>@vNNN**.
+Texto extraído automaticamente: `fontes/integral/FNT-001.txt`.
 
-## Ficha
-| Campo | Valor |
-|---|---|
-| Caminho na origem | `Pasta/arquivo.docx` |
-| Tipo / páginas | Word · 12 páginas |
-| Data, autor, versão do documento | <só se a fonte informar> |
-| SHA-256 | `<do inventário>` |
-| Situação nesta versão | nova / alterada / inalterada / movida |
+## O que esta transcrição cobre
+<ex.: "páginas 2 a 9 (escaneadas), lidas das imagens em fontes/paginas/FNT-001/"; ou
+"conteúdo do arquivo .doc, lido depois de convertido manualmente">
 
-## Estrutura
-<sumário: seções, abas, slides ou páginas, na ordem da fonte>
+## Conteúdo transcrito
+<Literal, na ordem da fonte, com a posição de cada trecho (p., slide, aba!células). Marque
+`[lido da imagem]`, `[ilegível]`, `[cortado na imagem]` onde couber. Tabelas grandes: transcreva em CSV e
+gere uma TAB.>
 
-## Conteúdo
-<Toda a informação da fonte, seguindo a estrutura dela. Transcreva ou parafraseie com fidelidade;
-literal entre aspas; marque a posição de cada trecho (§, p., slide, aba!células).
-Tabelas: até ~15 linhas aqui; maiores → "ver TAB-00x". Imagens: "[IMG-00x — descrição curta]".>
-
-### <Seção 1 da fonte> [§1]
+### p.2 [lido da imagem]
 …
 
-## Itens registrados a partir desta fonte
-- Temas: TEM-…  · Entidades: ENT-…  · Termos: TER-…  · Números: NUM-…  · Eventos: EVT-…
-- Tabelas: TAB-…  · Imagens/diagramas: IMG-…, DGR-…  · Conflitos: CNF-…
-
 ## Observações de fidelidade
-<trechos ilegíveis, ambíguos, [assim na fonte], partes lidas visualmente, dados mascarados; ou "Nenhuma.">
+<trechos ilegíveis, ambíguos, [assim na fonte], dados mascarados; ou "Nenhuma.">

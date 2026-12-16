@@ -18,7 +18,13 @@ Uso (sempre com --base apontando para a pasta kb-<nome>):
   kb.py status      --base <pasta>
   kb.py descartar   --base <pasta> --confirmar
 
-Fluxo: iniciar → extrair → (Claude escreve a base) → tabela → consolidar → cobertura → selar → verificar.
+Fluxo: iniciar → extrair → (Claude escreve o índice da base) → tabela → consolidar → cobertura → selar → verificar.
+
+Garantia de não perda: o extrair guarda de forma permanente, dentro de fontes/, todo o conteúdo que consegue
+ler de cada fonte (texto integral, todas as tabelas em CSV completo, páginas sem texto como imagem) e as
+imagens em midia/, com o SHA-256 de cada arquivo em _apoio/extracao.json. O cobertura (e o selar) bloqueiam
+se algum desses arquivos sumiu ou foi alterado, ou se uma fonte não teve o conteúdo guardado pelo script e
+não tem transcrição (fontes/FNT-xxx-*.md) nem lacuna LAC declarada.
 """
 import argparse
 import base64
@@ -524,6 +530,9 @@ class Extr:
         self.paginas = None
         self.visual = []      # páginas/slides que precisam de leitura visual
         self.paginas_imagem = []  # páginas que são uma imagem inteira (slide exportado)
+        self.paginas_sem_texto = []    # páginas de PDF sem texto (digitalizadas)
+        self.paginas_guardadas = []    # dessas, as que foram guardadas como imagem em fontes/paginas/
+        self.importada = None          # base importada: {"pasta": ..., "arquivos": n}
         self.status = "ok"
 
     def img(self, chave, nome, dados):
@@ -542,7 +551,7 @@ class Extr:
         for l in linhas[:400]:
             out.append("| " + " | ".join(c.replace("\n", " ").replace("|", "\\|") for c in l) + " |")
         if len(linhas) > 400:
-            out.append("[... %d linhas no total; conteúdo completo no CSV da tabela %d]" % (len(linhas), n))
+            out.append("[... %d linhas no total; conteúdo completo em {{CSV:%d}}]" % (len(linhas), n))
         return "\n".join(out)
 
 
@@ -696,7 +705,7 @@ def ext_pptx(path, x):
             for r in rels.values():
                 if r[0] == "interno" and "/charts/" in r[1] and r[1] in nomes:
                     ts = [t.text for t in ET.fromstring(z.read(r[1])).iter() if t.tag.endswith("}v") or t.tag.endswith("}t")]
-                    linhas.append("[GRÁFICO no slide: valores/rótulos encontrados: %s]" % "; ".join(t for t in ts if t)[:3000])
+                    linhas.append("[GRÁFICO no slide: valores/rótulos encontrados: %s]" % "; ".join(t for t in ts if t))
                     x.visual.append("slide %d (gráfico)" % i)
                 if r[0] == "interno" and "/diagrams/data" in r[1] and r[1] in nomes:
                     ts = [t.text for t in ET.fromstring(z.read(r[1])).iter(A + "t") if t.text]
@@ -768,7 +777,7 @@ def ext_xlsx(path, x):
         cab = "\n## Aba \"%s\"%s — dimensão %s" % (ws.title, est, ws.dimensions)
         x.texto.append(cab)
         if ws.merged_cells.ranges:
-            x.texto.append("Células mescladas: " + ", ".join(str(r) for r in list(ws.merged_cells.ranges)[:100]))
+            x.texto.append("Células mescladas: " + ", ".join(str(r) for r in list(ws.merged_cells.ranges)))
         if linhas:
             x.texto.append(x.tabela("aba %s" % ws.title, linhas))
         else:
@@ -788,7 +797,7 @@ def ext_xlsx(path, x):
             x.texto.append("Comentários de células:\n" + "\n".join(coms))
         if formulas:
             x.tabela("fórmulas da aba %s" % ws.title, [["celula", "formula", "valor_calculado"]] + formulas)
-            x.texto.append("[%d fórmulas nesta aba — lista completa no CSV 'fórmulas da aba %s']" % (len(formulas), ws.title))
+            x.texto.append("[%d fórmulas nesta aba — lista completa em {{CSV:%d}}]" % (len(formulas), len(x.tabelas)))
             for f in formulas[:60]:
                 x.texto.append("  %s = %s  → %s" % tuple(f))
     with zipfile.ZipFile(path) as z:
@@ -797,11 +806,11 @@ def ext_xlsx(path, x):
                 x.texto.append("Imagem na pasta de trabalho: " + x.img(n, os.path.basename(n), z.read(n)))
             if re.match(r"xl/charts/chart\d+\.xml", n):
                 ts = [t.text for t in ET.fromstring(z.read(n)).iter() if (t.tag.endswith("}t") or t.tag.endswith("}f")) and t.text]
-                x.texto.append("[GRÁFICO %s: títulos/referências: %s]" % (os.path.basename(n), "; ".join(ts)[:1500]))
+                x.texto.append("[GRÁFICO %s: títulos/referências: %s]" % (os.path.basename(n), "; ".join(ts)))
                 x.visual.append("gráfico %s" % os.path.basename(n))
 
 
-def ext_pdf(path, x, trabalho, fid):
+def ext_pdf(path, x, paginas_dest, fid):
     textos = None
     try:
         from pypdf import PdfReader  # type: ignore
@@ -856,14 +865,26 @@ def ext_pdf(path, x, trabalho, fid):
         x.alertas.append("sem leitor de PDF (pip install pypdf, ou instale Poppler)")
         return
     x.paginas = len(textos)
+    inicio = len(x.texto)
     for i, t in enumerate(textos, 1):
         limpo = re.sub(r"\{\{IMG:[^}]+\}\}", "", t).strip()
         if len(limpo) < 40:
             x.visual.append("p.%d (pouco ou nenhum texto — digitalizada ou só imagem)" % i)
+            x.paginas_sem_texto.append(i)
         x.texto.append("\n## Página %d\n%s" % (i, t.strip()))
-    paginas_vis = [int(re.match(r"p\.(\d+)", v).group(1)) for v in x.visual if v.startswith("p.")]
-    if paginas_vis:
-        renderizar_pdf(path, trabalho / "paginas" / fid, paginas_vis[:200])
+    if x.paginas_sem_texto:
+        # Garantia de não perda: toda página sem texto é guardada como imagem, de forma permanente.
+        shutil.rmtree(paginas_dest, ignore_errors=True)
+        feitos = renderizar_pdf(path, paginas_dest, x.paginas_sem_texto)
+        x.paginas_guardadas = sorted(int(re.search(r"p-(\d+)", q.stem).group(1)) for q in feitos)
+        for i in x.paginas_sem_texto:
+            if i in x.paginas_guardadas:
+                x.texto[inicio + i - 1] += "\n[PÁGINA SEM TEXTO — imagem guardada em fontes/paginas/%s/p-%03d.png]" % (fid, i)
+            else:
+                x.texto[inicio + i - 1] += "\n[PÁGINA SEM TEXTO — não foi possível guardar a imagem desta página]"
+        if len(x.paginas_guardadas) < len(x.paginas_sem_texto):
+            x.alertas.append("páginas sem texto não guardadas (instale Poppler/pdftoppm ou pypdfium2): %s" % ", ".join(
+                str(i) for i in x.paginas_sem_texto if i not in x.paginas_guardadas))
 
 
 def renderizar_pdf(pdf, dest, paginas):
@@ -1109,7 +1130,7 @@ def extrair_fonte(f, rasc, trabalho):
         elif t == "excel":
             ext_xlsx(p, x)
         elif t == "pdf":
-            ext_pdf(p, x, trabalho, f["id"])
+            ext_pdf(p, x, rasc / "fontes" / "paginas" / f["id"], f["id"])
         elif t == "odf":
             ext_odf(p, x)
         elif t in ("office-antigo", "rtf"):
@@ -1161,6 +1182,7 @@ def extrair_fonte(f, rasc, trabalho):
                 shutil.rmtree(dest)
             shutil.copytree(p, dest, ignore=shutil.ignore_patterns("_rascunho-*"))
             arqs = sorted(q.relative_to(dest).as_posix() for q in dest.rglob("*") if q.is_file())
+            x.importada = {"pasta": dest.relative_to(rasc).as_posix(), "arquivos": len(arqs)}
             x.texto.append("Base %s importada integralmente em importadas/%s/ (%d arquivos):\n" % (t, dest.name, len(arqs))
                            + "\n".join("- " + a for a in arqs))
             leia = dest / "00-LEIA-PRIMEIRO.md"
@@ -1178,6 +1200,26 @@ def extrair_fonte(f, rasc, trabalho):
     return x
 
 
+def faltas_da_extracao(f, x, texto):
+    """O que o script NÃO conseguiu guardar desta fonte. Lista vazia = conteúdo guardado por inteiro."""
+    t = f["tipo"]
+    if t == "compactado":
+        return []          # cada item do .zip é uma fonte própria
+    if t.startswith("base-"):
+        return [] if x.importada and x.importada["arquivos"] else ["base importada sem arquivos copiados"]
+    faltas = []
+    if x.status == "falhou":
+        faltas.append("extração falhou: " + ("; ".join(x.alertas) or "motivo desconhecido"))
+    elif x.status == "parcial":
+        faltas.append("extração parcial: " + ("; ".join(x.alertas) or "motivo desconhecido"))
+    nao = [i for i in x.paginas_sem_texto if i not in x.paginas_guardadas]
+    if nao:
+        faltas.append("páginas sem texto não guardadas como imagem: " + ", ".join(str(i) for i in nao))
+    if x.status != "falhou" and not texto.strip() and not x.imagens and not x.tabelas:
+        faltas.append("nenhum conteúdo extraído (arquivo vazio ou conteúdo não reconhecido)")
+    return faltas
+
+
 def cmd_extrair(a):
     kb = KB(a.base)
     rasc = kb.exigir_rascunho()
@@ -1190,7 +1232,7 @@ def cmd_extrair(a):
     extr_reg = ler_json(rasc / "_apoio" / "extracao.json", {})
     todos = a.todos or info.get("do_zero")
     alvos = [f for f in inv["fontes"] if f["situacao"] != "removida" and
-             (todos or f["situacao"] in ("nova", "alterada") or f["id"] not in extr_reg)]
+             (todos or f["situacao"] in ("nova", "alterada") or "guardado" not in extr_reg.get(f["id"], {}))]
     if a.fonte:
         alvos = [f for f in inv["fontes"] if f["id"] in a.fonte]
     limpar = {f["id"] for f in alvos} | {f["id"] for f in inv["fontes"] if f["situacao"] == "removida"}
@@ -1225,11 +1267,8 @@ def cmd_extrair(a):
                 return "[IMAGEM %s — imagem da página inteira]" % mapa.get(chave, "?")
             return "[IMAGEM %s]" % mapa.get(chave, "?")
         texto = re.sub(r"\{\{IMG:([^}]+)\}\}", _marca, texto)
-        cab = ("# Texto integral de %s\n# fonte: %s\n# tipo: %s | sha256: %s | modificado: %s\n"
-               "# extraído automaticamente em %s — transcrição literal, sem interpretação\n\n" % (
-                   f["id"], f["caminho"], f["tipo"], f["sha256"], f.get("modificado"), agora()))
-        (rasc / "fontes" / "integral" / ("%s.txt" % f["id"])).write_text(cab + texto, encoding="utf-8")
-        tdir = trabalho / "tabelas" / f["id"]
+        # tabelas: guardadas por inteiro e de forma permanente em fontes/tabelas/FNT-xxx/ (o integral pode resumir)
+        tdir = rasc / "fontes" / "tabelas" / f["id"]
         shutil.rmtree(tdir, ignore_errors=True)
         csvs = []
         for i, (nome, linhas) in enumerate(x.tabelas, 1):
@@ -1238,24 +1277,46 @@ def cmd_extrair(a):
             with open(arq, "w", encoding="utf-8-sig", newline="") as fh:
                 csv.writer(fh).writerows(linhas)
             csvs.append({"n": i, "nome": nome, "linhas": len(linhas), "csv": arq.relative_to(rasc).as_posix()})
-        pags = sorted((trabalho / "paginas" / f["id"]).glob("*.png")) if (trabalho / "paginas" / f["id"]).exists() else []
+        por_n = {c["n"]: c["csv"] for c in csvs}
+        texto = re.sub(r"\{\{CSV:(\d+)\}\}", lambda m: por_n.get(int(m.group(1)), "?"), texto)
+        cab = ("# Texto integral de %s\n# fonte: %s\n# tipo: %s | sha256: %s | modificado: %s\n"
+               "# extraído automaticamente em %s — transcrição literal, sem interpretação\n\n" % (
+                   f["id"], f["caminho"], f["tipo"], f["sha256"], f.get("modificado"), agora()))
+        integral_arq = rasc / "fontes" / "integral" / ("%s.txt" % f["id"])
+        integral_arq.write_text(cab + texto, encoding="utf-8")
+        pdir = rasc / "fontes" / "paginas" / f["id"]
+        if not x.paginas_sem_texto:
+            shutil.rmtree(pdir, ignore_errors=True)   # fonte alterada que deixou de ter páginas sem texto
+        pags = sorted(pdir.glob("*.png")) if pdir.exists() else []
+        guardado = {q.relative_to(rasc).as_posix(): sha256_arquivo(q)
+                    for q in [integral_arq] + [rasc / c["csv"] for c in csvs] + pags}
+        faltas = faltas_da_extracao(f, x, texto)
         extr_reg[f["id"]] = {"caminho": f["caminho"], "tipo": f["tipo"], "status": x.status, "caracteres": len(texto),
                              "paginas": x.paginas, "tabelas": csvs, "imagens": sorted(set(mapa.values())),
-                             "leitura_visual": x.visual, "paginas_renderizadas": [q.relative_to(rasc).as_posix() for q in pags],
-                             "paginas_imagem_inteira": x.paginas_imagem,
+                             "leitura_visual": x.visual, "paginas_sem_texto": x.paginas_sem_texto,
+                             "paginas_renderizadas": [q.relative_to(rasc).as_posix() for q in pags],
+                             "paginas_imagem_inteira": x.paginas_imagem, "importada": x.importada,
+                             "guardado": guardado, "faltas": faltas,
                              "alertas": x.alertas, "extraido_em": agora()}
         if x.paginas and x.paginas_imagem and len(x.paginas_imagem) >= 0.8 * x.paginas:
             x.alertas.append("%d de %d páginas são a imagem do slide inteiro com o texto por cima (apresentação exportada): "
-                             "o texto já está no integral; confira as imagens em mosaico (kb.py mosaico)" % (len(x.paginas_imagem), x.paginas))
+                             "o texto já está no integral; abra as imagens (kb.py mosaico) só se precisar do que existe apenas no desenho" % (len(x.paginas_imagem), x.paginas))
             extr_reg[f["id"]]["alertas"] = x.alertas
-        print("   %s | %d caracteres | %d tabelas | %d imagens%s%s" % (
+        print("   %s | %d caracteres | %d tabelas | %d imagens%s%s | %s" % (
             x.status, len(texto), len(csvs), len(set(mapa.values())),
             (" | leitura visual: %d" % len(x.visual)) if x.visual else "",
-            (" | ALERTAS: " + "; ".join(x.alertas)) if x.alertas else ""))
+            (" | ALERTAS: " + "; ".join(x.alertas)) if x.alertas else "",
+            ("NÃO GUARDADO: " + "; ".join(faltas)) if faltas else "conteúdo guardado por inteiro"))
     # fontes removidas: o que precisa ser limpo
     removidas = [f for f in inv["fontes"] if f["situacao"] == "removida"]
     for f in removidas:
         extr_reg.pop(f["id"], None)
+        # o que o script gerou para a fonte removida sai do rascunho (continua na versão anterior, selada)
+        q = rasc / "fontes" / "integral" / ("%s.txt" % f["id"])
+        if q.exists():
+            q.unlink()
+        for d in ("tabelas", "paginas"):
+            shutil.rmtree(rasc / "fontes" / d / f["id"], ignore_errors=True)
         citam = [q.relative_to(rasc).as_posix() for q in rasc.rglob("*.md")
                  if "importadas" not in q.relative_to(rasc).parts and re.search(r"\b%s\b" % f["id"], q.read_text(encoding="utf-8"))]
         print("REMOVIDA %s %s — citada em: %s" % (f["id"], f["caminho"], ", ".join(citam) or "nenhum arquivo"))
@@ -1268,10 +1329,11 @@ def cmd_extrair(a):
     gravar_json(rasc / "_apoio" / "midia.json", midia_reg)
     gravar_json(rasc / "_apoio" / "extracao.json", extr_reg)
     vis = [k for k, v in extr_reg.items() if v["leitura_visual"]]
-    fal = [k for k, v in extr_reg.items() if v["status"] == "falhou"]
-    print("\nResumo: %d extraídas nesta execução | precisam de leitura visual: %s | falharam: %s" % (
-        len(alvos), ", ".join(vis) or "nenhuma", ", ".join(fal) or "nenhuma"))
-    print("Detalhes em _apoio/extracao.json. Tabelas em CSV: _trabalho/tabelas/. Páginas renderizadas: _trabalho/paginas/.")
+    nao = [k for k, v in extr_reg.items() if v.get("faltas")]
+    print("\nResumo: %d extraídas nesta execução | com elementos visuais: %s" % (len(alvos), ", ".join(vis) or "nenhuma"))
+    print("Conteúdo NÃO guardado pelo script (transcreva em fontes/FNT-xxx-*.md ou declare LAC): %s" % (", ".join(nao) or "nenhuma fonte"))
+    print("Guardado de forma permanente: fontes/integral/ (texto), fontes/tabelas/ (CSV completos), "
+          "fontes/paginas/ (páginas sem texto) e midia/ (imagens). Detalhes em _apoio/extracao.json.")
 
 
 def cmd_renderizar(a):
@@ -1321,16 +1383,19 @@ def cmd_mosaico(a):
     ids = []
     for fid in alvos:
         ids += extr.get(fid, {}).get("imagens", [])
-        ids += [Path(p).name for p in extr.get(fid, {}).get("paginas_renderizadas", [])]
     arquivos = []
     por_id = {v["id"]: v["arquivo"] for v in midia.values()}
     for i in dict.fromkeys(ids):
         if i in por_id:
             arquivos.append((i, rasc / por_id[i]))
     for fid in alvos:
-        pasta = rasc / "_trabalho" / "paginas" / fid
-        if pasta.exists():
-            arquivos += [("%s %s" % (fid, q.stem), q) for q in sorted(pasta.glob("*.png"))]
+        vistos = set()
+        for pasta in (rasc / "fontes" / "paginas" / fid, rasc / "_trabalho" / "paginas" / fid):
+            if pasta.exists():
+                for q in sorted(pasta.glob("*.png")):
+                    if q.name not in vistos:
+                        vistos.add(q.name)
+                        arquivos.append(("%s %s" % (fid, q.stem), q))
     if not arquivos:
         erro("nenhuma imagem para montar o mosaico")
     dest = rasc / "_trabalho" / "mosaicos"
@@ -1588,7 +1653,7 @@ def cmd_cobertura(a):
         integral = (rasc / "fontes" / "integral" / (fid + ".txt")).exists()
         e = extr.get(fid, {})
         if f["situacao"] == "removida":
-            if detalhe or integral:
+            if detalhe or integral or any((rasc / "fontes" / d / fid).exists() for d in ("tabelas", "paginas")):
                 pend.append("%s foi removida da origem, mas ainda tem arquivos em fontes/" % fid)
             outros = [k for k, t in textos.items() if k not in ("01-fontes.md", "99-cobertura.md") and re.search(r"\b%s\b" % fid, t)]
             if outros:
@@ -1602,30 +1667,61 @@ def cmd_cobertura(a):
         if fid not in linhas_fontes:
             pend.append("%s (%s) não está em 01-fontes.md" % (fid, f["caminho"]))
             ok = False
-        if not detalhe and not lac and f["tipo"] != "compactado":
-            pend.append("%s (%s) sem fontes/%s-*.md (transcrição) e sem lacuna LAC declarada" % (fid, f["caminho"], fid))
+        # Garantia de não perda: tudo o que o script guardou desta fonte continua lá, sem alteração,
+        # e o que ele não conseguiu guardar foi transcrito (fontes/FNT-xxx-*.md) ou declarado como lacuna (LAC).
+        if not e:
+            pend.append("%s (%s) sem extração (rode kb.py extrair)" % (fid, f["caminho"]))
             ok = False
-        if f["tipo"] not in ("compactado",) and not integral and not lac and not f["tipo"].startswith("base-"):
-            pend.append("%s sem texto integral extraído (rode kb.py extrair)" % fid)
+        elif "guardado" not in e:
+            pend.append("%s extraída por uma versão antiga do script (rode kb.py extrair --fonte %s)" % (fid, fid))
             ok = False
-        if e.get("status") == "falhou" and not lac and not detalhe:
-            pend.append("%s: extração falhou (%s) — leia por outro meio ou declare LAC" % (fid, "; ".join(e.get("alertas", []))))
-            ok = False
+        else:
+            for rel, h in sorted(e["guardado"].items()):
+                q = rasc / rel
+                if not q.exists():
+                    pend.append("%s: arquivo guardado pelo script sumiu: %s (rode kb.py extrair --fonte %s)" % (fid, rel, fid))
+                    ok = False
+                elif sha256_arquivo(q) != h:
+                    pend.append("%s: arquivo guardado pelo script foi alterado: %s (rode kb.py extrair --fonte %s)" % (fid, rel, fid))
+                    ok = False
+            imp = e.get("importada")
+            if imp:
+                pasta = rasc / imp["pasta"]
+                n = sum(1 for q in pasta.rglob("*") if q.is_file()) if pasta.exists() else 0
+                if n < imp["arquivos"]:
+                    pend.append("%s: base importada incompleta em %s (%d de %d arquivos; rode kb.py extrair --fonte %s)" % (
+                        fid, imp["pasta"], n, imp["arquivos"], fid))
+                    ok = False
+            if e.get("faltas") and not detalhe and not lac:
+                pend.append("%s (%s): o script não conseguiu guardar todo o conteúdo (%s) — transcreva o que faltou em "
+                            "fontes/%s-<slug>.md ou declare uma lacuna LAC" % (fid, f["caminho"], "; ".join(e["faltas"]), fid))
+                ok = False
         if f["tipo"].startswith("base-") and not re.search(r"BXI-\d{3}[^\n]*%s|%s[^\n]*BXI-\d{3}" % (fid, fid), textos.get("10-bases-importadas.md", "")):
             pend.append("%s é uma base importada e não está registrada em 10-bases-importadas.md (BXI)" % fid)
             ok = False
         cit = len(re.findall(r"\b%s\b" % fid, tudo))
         linhas_tab.append("| %s | %s | %s | %s | %s |" % (fid, f["caminho"], f["situacao"], e.get("status", "—"),
                                                           ("coberta" if ok else "PENDENTE") + (" (%s)" % ", ".join(lac) if lac else "") + " · %d citações" % cit))
-    # imagens
-    for v in midia.values():
-        if not any(fid in [f["id"] for f in inv["fontes"] if f["situacao"] != "removida"] for fid in v["fontes"]):
+    # imagens: todas ficam guardadas em midia/ (garantia de não perda); descrever em 08 só as que têm conteúdo
+    ativas_ids = {f["id"] for f in inv["fontes"] if f["situacao"] != "removida"}
+    ids_midia = set()
+    nao_descritas = []
+    for h, v in midia.items():
+        if not ativas_ids & set(v["fontes"]):
             continue
+        ids_midia.add(v["id"])
+        q = rasc / v["arquivo"]
+        if not q.exists():
+            pend.append("imagem guardada pelo script sumiu: %s (rode kb.py extrair --fonte %s)" % (v["arquivo"], " ".join(v["fontes"])))
+        elif sha256_arquivo(q) != h:
+            pend.append("imagem guardada pelo script foi alterada: %s (rode kb.py extrair --fonte %s)" % (v["arquivo"], " ".join(v["fontes"])))
         if v["id"] not in indice:
-            pend.append("%s (%s) não descrita em 08-imagens-e-diagramas.md" % (v["id"], v["arquivo"]))
+            nao_descritas.append(v)
     for q in (rasc / "midia").glob("*"):
         mid = re.match(r"((?:IMG|DGR)-\d{3,4})", q.name)
-        if mid and mid.group(1) not in indice:
+        if mid and mid.group(1).startswith("IMG-") and mid.group(1) not in ids_midia:
+            pend.append("arquivo midia/%s não veio do kb.py extrair (IDs IMG são do script; diagramas usam DGR)" % q.name)
+        if mid and mid.group(1).startswith("DGR-") and mid.group(1) not in indice:
             pend.append("arquivo midia/%s sem registro em 08-imagens-e-diagramas.md" % q.name)
     arquivos_midia = {re.match(r"((?:IMG|DGR)-\d{3,4})", q.name).group(1) for q in (rasc / "midia").glob("*")
                       if re.match(r"(?:IMG|DGR)-\d{3,4}", q.name)}
@@ -1641,7 +1737,7 @@ def cmd_cobertura(a):
             pend.append("dados/%s sem linha em 07-tabelas.md" % q.name)
     # citações a IDs inexistentes
     citados = set(re.findall(r"\b" + ID_RE + r"\b", tudo))
-    for c in sorted(citados - set(indice)):
+    for c in sorted(citados - set(indice) - ids_midia):
         if c.startswith("FNT-") and c in {f["id"] for f in inv["fontes"]}:
             continue
         pend.append("ID citado mas não definido: %s" % c)
@@ -1694,11 +1790,19 @@ Cobertura da base **%s@%s** (gerado por `kb.py cobertura` em %s; a seção "Lacu
 ## Pendências
 %s
 
+## Imagens guardadas sem descrição
+%s
+
 ## Lacunas declaradas
 %s
 """ % (CONTRATO, kb.nome, versao, hoje(), json.dumps(sorted(lacunas)), kb.nome, versao, agora(), len(ativas), cobertas,
        ", ".join("%s=%d" % kv for kv in sit.items()), len(indice), len(pend), "\n".join(linhas_tab),
        "\n".join("- PENDENTE: " + p for p in pend) or "Nenhuma.",
+       ("%d imagens estão guardadas em midia/ sem descrição em 08-imagens-e-diagramas.md (logos, ícones, fotos "
+        "ou imagens cujo conteúdo já está no texto). Nada se perdeu: o arquivo original está na base.\n\n"
+        "| Imagem | Arquivo | Fontes |\n|---|---|---|\n" % len(nao_descritas)
+        + "\n".join("| %s | `%s` | %s |" % (v["id"], v["arquivo"], ", ".join(v["fontes"])) for v in sorted(nao_descritas, key=lambda v: v["id"])))
+       if nao_descritas else "Nenhuma.",
        lacunas_txt or "Nenhuma.\n\n<!-- Formato: | LAC-001 | O que não pôde ser lido | Fonte | Motivo | -->")
     arq99.write_text(corpo, encoding="utf-8")
     print("Cobertura %s: %d/%d fontes ativas cobertas | %d pendências" % (versao, cobertas, len(ativas), len(pend)))

@@ -1,6 +1,6 @@
 {
   "name": "brq-knowledge-builder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BRQ Knowledge Builder: lê todos os documentos de uma pasta local ou do SharePoint (Office, PDF, e-mails, imagens, diagramas, .zip e bases do Software X-Ray) e gera uma base de conhecimento completa, versionada e imutável, sem criar nem deduzir nada.",
   "author": {
     "name": "BRQ"
