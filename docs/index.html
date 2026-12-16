@@ -136,10 +136,10 @@
       <ol class="steps">
         <li><span class="num">FASE 0</span><div><h3>Obter os documentos</h3><p>Uma pasta local ou do SharePoint (sincronizada pelo OneDrive ou por conector). A pasta não é alterada.</p></div></li>
         <li><span class="num">FASE 1</span><div><h3>Inventário</h3><p>Todos os arquivos são listados, inclusive dentro de .zip e anexos de e-mail. Da segunda vez em diante, a skill mostra o que é novo, o que mudou e o que saiu.</p></div></li>
-        <li><span class="num">FASE 2</span><div><h3>Extração</h3><p>Um script guarda, sem perda, o texto integral, as tabelas completas, as páginas digitalizadas e as imagens de cada arquivo, com um código de verificação para cada um.</p></div></li>
-        <li><span class="num">FASE 3</span><div><h3>Leitura</h3><p>O Claude lê cada documento uma vez e anota o resumo, os assuntos, as pessoas, os números e as datas. Só olha imagens quando o conteúdo existe apenas nelas.</p></div></li>
-        <li><span class="num">FASE 4</span><div><h3>Registros e tabelas</h3><p>Pessoas e áreas, termos, números, datas, tabelas em Excel, imagens e divergências entre documentos.</p></div></li>
-        <li><span class="num">FASE 5</span><div><h3>Escrever a base</h3><p>Temas com o resumo de cada assunto e onde ele aparece em cada documento, com a fonte de cada frase, e os arquivos gerais por último.</p></div></li>
+        <li><span class="num">FASE 2</span><div><h3>Extração</h3><p>Um script converte cada arquivo em Markdown, com tabelas, imagens e diagramas em Mermaid, e guarda tudo com um código de verificação. Não gasta token.</p></div></li>
+        <li><span class="num">FASE 3</span><div><h3>Catálogos</h3><p>O script monta a lista de documentos, de tabelas, de imagens e de diagramas, com links para cada um.</p></div></li>
+        <li><span class="num">FASE 4</span><div><h3>Opcional: registros</h3><p>Só quando pedido: pessoas e áreas, termos, números, datas, tabelas em Excel e divergências entre documentos. Exige ler todos os documentos.</p></div></li>
+        <li><span class="num">FASE 5</span><div><h3>Mapa dos assuntos</h3><p>O Claude lê só os títulos de cada documento e escreve a visão geral e o mapa dos temas, com a fonte de cada frase.</p></div></li>
         <li><span class="num">FASE 6</span><div><h3>Cobertura, selo e fechamento</h3><p>A versão só é fechada quando todo documento foi coberto ou tem o motivo registrado. Depois disso, fica somente leitura.</p></div></li>
       </ol>
     </div>

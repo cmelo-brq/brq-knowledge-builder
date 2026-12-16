@@ -18,13 +18,17 @@ Uso (sempre com --base apontando para a pasta kb-<nome>):
   kb.py status      --base <pasta>
   kb.py descartar   --base <pasta> --confirmar
 
-Fluxo: iniciar → extrair → (Claude escreve o índice da base) → tabela → consolidar → cobertura → selar → verificar.
+Fluxo: iniciar → extrair (gera a base) → Claude escreve 02-temas.md → cobertura → selar → verificar.
 
-Garantia de não perda: o extrair guarda de forma permanente, dentro de fontes/, todo o conteúdo que consegue
-ler de cada fonte (texto integral, todas as tabelas em CSV completo, páginas sem texto como imagem) e as
-imagens em midia/, com o SHA-256 de cada arquivo em _apoio/extracao.json. O cobertura (e o selar) bloqueiam
-se algum desses arquivos sumiu ou foi alterado, ou se uma fonte não teve o conteúdo guardado pelo script e
-não tem transcrição (fontes/FNT-xxx-*.md) nem lacuna LAC declarada.
+O extrair converte cada fonte em fontes/FNT-xxx-<nome>.md (texto literal, títulos, listas, tabelas em Markdown,
+imagens linkadas e diagramas com estrutura em Mermaid) e gera 00-LEIA-PRIMEIRO, 01-fontes, 07-tabelas,
+08-imagens-e-diagramas e 10-bases-importadas. Para o Claude fica só o 02-temas.md, escrito a partir de
+_trabalho/sumario.md (títulos e começo de cada fonte), sem ler os documentos inteiros.
+
+Garantia de não perda: o extrair guarda de forma permanente o .md de cada fonte, todas as tabelas em CSV completo
+(fontes/tabelas/), as páginas sem texto como imagem (fontes/paginas/) e as imagens (midia/), com o SHA-256 de cada
+arquivo em _apoio/extracao.json. O cobertura (e o selar) bloqueiam se algum desses arquivos sumiu ou foi alterado,
+ou se uma fonte não teve o conteúdo guardado pelo script e não tem lacuna LAC declarada.
 """
 import argparse
 import base64
@@ -50,7 +54,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-CONTRATO = "1.0"
+CONTRATO = "1.1"
 try:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -206,7 +210,7 @@ class KB:
         return self.exigir_rascunho().name.replace("_rascunho-", "")
 
 
-ESTRUTURA = ["fontes/integral", "temas", "dados", "midia", "importadas", "_apoio", "_trabalho"]
+ESTRUTURA = ["fontes", "temas", "dados", "midia", "importadas", "_apoio", "_trabalho"]
 
 
 # ---------------------------------------------------------------- inventário
@@ -445,14 +449,25 @@ def cmd_iniciar(a):
         num = (int(seladas[-1][1:]) if seladas else 0) + 1
         nova = "v%03d" % num
         rasc = kb.raiz / ("_rascunho-" + nova)
-        do_zero = bool(a.do_zero) or not ant
-        if ant and not a.do_zero:
+        formato_antigo = bool(ant) and (kb.raiz / ant / "fontes" / "integral").exists()
+        do_zero = bool(a.do_zero) or not ant or formato_antigo
+        if ant and not do_zero:
             shutil.copytree(kb.raiz / ant, rasc, ignore=shutil.ignore_patterns("SELO.json", "manifesto.json"))
             tornar_gravavel(rasc)
             atualizar_versao_textos(rasc, kb.nome, ant, nova)
+            # os .md gerados pelo script mudaram só no número da versão: os hashes de conferência são refeitos
+            ex = ler_json(rasc / "_apoio" / "extracao.json", {})
+            for e in ex.values():
+                for rel in list(e.get("guardado", {})):
+                    if (rasc / rel).exists():
+                        e["guardado"][rel] = sha256_arquivo(rasc / rel)
+            gravar_json(rasc / "_apoio" / "extracao.json", ex)
             print("Rascunho %s criado como cópia de %s (só o que mudou precisa ser refeito)." % (nova, ant))
         else:
             rasc.mkdir(parents=True)
+            if formato_antigo and not a.do_zero:
+                print("A versão %s foi feita por uma versão anterior do Builder: a %s começa do zero "
+                      "(os IDs das fontes continuam os mesmos)." % (ant, nova))
             print("Rascunho %s criado do zero." % nova)
         for s in ESTRUTURA:
             (rasc / s).mkdir(parents=True, exist_ok=True)
@@ -521,6 +536,41 @@ def ler_rels(z, caminho_rels, base_dir):
     return rels
 
 
+LIMITE_LINHAS_MD = 400   # linhas de cada tabela mostradas no .md; o CSV guarda todas
+
+
+def celula_md(c):
+    return str(c if c is not None else "").replace("\r", "").replace("|", "\\|").replace("\n", "<br>").strip()
+
+
+def cerca(texto, linguagem=""):
+    """Bloco de código Markdown que não quebra com crases dentro do texto."""
+    f = "```"
+    while f in texto:
+        f += "`"
+    return "%s%s\n%s\n%s" % (f, linguagem, texto.rstrip("\n"), f)
+
+
+def rotulo_mermaid(s):
+    s = " ".join((s or "").split())
+    if len(s) > 200:
+        s = s[:199] + "…"
+    for a, b in (("#", "#35;"), ('"', "#quot;"), ("<", "#lt;"), (">", "#gt;")):
+        s = s.replace(a, b)
+    return s or " "
+
+
+def mermaid(nos, ligs, direcao="TD"):
+    ids = {k: "n%d" % i for i, k in enumerate(nos, 1)}
+    out = ["```mermaid", "flowchart " + direcao]
+    out += ['    %s["%s"]' % (ids[k], rotulo_mermaid(v)) for k, v in nos.items()]
+    for a, b, r in ligs:
+        r = " ".join((r or "").split())
+        out.append('    %s -->%s %s' % (ids[a], ('|"%s"|' % rotulo_mermaid(r)) if r else "", ids[b]))
+    out.append("```")
+    return "\n".join(out)
+
+
 class Extr:
     def __init__(self):
         self.texto = []
@@ -533,6 +583,7 @@ class Extr:
         self.paginas_sem_texto = []    # páginas de PDF sem texto (digitalizadas)
         self.paginas_guardadas = []    # dessas, as que foram guardadas como imagem em fontes/paginas/
         self.importada = None          # base importada: {"pasta": ..., "arquivos": n}
+        self.diagramas = []            # (local, nos, ligacoes) → Mermaid
         self.status = "ok"
 
     def img(self, chave, nome, dados):
@@ -547,12 +598,26 @@ class Extr:
             return ""
         self.tabelas.append((nome, linhas))
         n = len(self.tabelas)
-        out = ["[TABELA %d: %s — %d linhas x %d colunas]" % (n, nome, len(linhas), max(len(l) for l in linhas))]
-        for l in linhas[:400]:
-            out.append("| " + " | ".join(c.replace("\n", " ").replace("|", "\\|") for c in l) + " |")
-        if len(linhas) > 400:
-            out.append("[... %d linhas no total; conteúdo completo em {{CSV:%d}}]" % (len(linhas), n))
-        return "\n".join(out)
+        ncol = max(len(l) for l in linhas)
+        if not ncol:
+            return ""
+        def fila(l):
+            return "| " + " | ".join(celula_md(c) or " " for c in l + [""] * (ncol - len(l))) + " |"
+        out = ["", "**Tabela %d — %s** (%d linhas × %d colunas · [CSV completo]({{CSV:%d}}))" % (n, celula_md(nome), len(linhas), ncol, n), "",
+               fila(linhas[0]), "|" + "---|" * ncol]
+        out += [fila(l) for l in linhas[1:LIMITE_LINHAS_MD + 1]]
+        if len(linhas) > LIMITE_LINHAS_MD + 1:
+            out += ["", "*… %d linhas no total: as demais estão no [CSV completo]({{CSV:%d}}).*" % (len(linhas), n)]
+        return "\n".join(out + [""])
+
+    def diagrama(self, local, nos, ligs):
+        """Registra um diagrama com estrutura (formas e ligações) para virar Mermaid. Devolve o marcador."""
+        ligs = [(a, b, r) for a, b, r in ligs if a in nos and b in nos]
+        if not ligs:
+            return ""
+        usados = {a for a, _, _ in ligs} | {b for _, b, _ in ligs}
+        self.diagramas.append((local, {k: v for k, v in nos.items() if k in usados}, ligs))
+        return "{{DGR:%d}}" % len(self.diagramas)
 
 
 def ext_docx(path, x):
@@ -582,8 +647,8 @@ def ext_docx(path, x):
             if m:
                 return "#" * min(int(m.group(1)) + 1, 6) + " "
             if re.search(r"^(title|ttulo|titulo)$", v or "", re.I):
-                return "# "
-            if p.find(W + "pPr/" + W + "numPr") is not None:
+                return "## "
+            if p.find(W + "pPr/" + W + "numPr") is not None or re.search(r"^(list|lista)", v or "", re.I):
                 return "- "
             return ""
 
@@ -642,7 +707,9 @@ def ext_docx(path, x):
         core = "docProps/core.xml"
         if core in z.namelist():
             meta = {el.tag.split("}")[1]: (el.text or "") for el in ET.fromstring(z.read(core))}
-            x.texto.insert(0, "[Metadados] " + "; ".join("%s: %s" % (k, v) for k, v in meta.items() if v.strip()))
+            m = "; ".join("%s: %s" % (k, v) for k, v in meta.items() if v.strip())
+            if m:
+                x.texto.insert(0, "> **Metadados do arquivo:** " + celula_md(m) + "\n")
 
 
 def ext_pptx(path, x):
@@ -665,6 +732,8 @@ def ext_pptx(path, x):
             titulo = ""
             linhas = []
             formas = 0
+            nos_slide = {}
+            ligs_slide = []
 
             def andar(el):
                 nonlocal titulo, formas
@@ -677,20 +746,27 @@ def ext_pptx(path, x):
                     formas += 1
                     ph = el.find(".//" + P + "ph")
                     tx = el.find(P + "txBody")
+                    cnv = el.find("*/" + P + "cNvPr")
+                    ps = []
                     if tx is not None:
-                        ps = []
                         for p in tx.findall(A + "p"):
                             t = "".join((r.text or "") for r in p.iter(A + "t"))
                             if t.strip():
                                 nivel = p.find(A + "pPr")
                                 lvl = int(nivel.get("lvl", "0")) if nivel is not None else 0
-                                ps.append("  " * lvl + t)
-                        if ps:
-                            if ph is not None and ph.get("type") in ("title", "ctrTitle") and not titulo:
-                                titulo = " ".join(ps).strip()
-                            else:
-                                linhas.append("\n".join(ps))
+                                ps.append((lvl, t))
+                    if cnv is not None:
+                        nos_slide[cnv.get("id")] = " ".join(t for _, t in ps)
+                    if ps:
+                        if ph is not None and ph.get("type") in ("title", "ctrTitle") and not titulo:
+                            titulo = " ".join(t for _, t in ps).strip()
+                        else:
+                            linhas.append("\n".join("  " * lvl + "- " + t.strip() for lvl, t in ps))
                     return
+                if el.tag == P + "pic":
+                    cnv = el.find("*/" + P + "cNvPr")
+                    if cnv is not None:
+                        nos_slide[cnv.get("id")] = "[imagem] " + (cnv.get("descr") or cnv.get("name") or "")
                 if el.tag == A + "blip":
                     r = rels.get(el.get(R + "embed"))
                     if r and r[0] == "interno" and r[1] in nomes:
@@ -698,23 +774,30 @@ def ext_pptx(path, x):
                     return
                 if el.tag == P + "cxnSp":
                     formas += 1
+                    cc = el.find("*/" + P + "cNvCxnSpPr")
+                    st = cc.find(A + "stCxn") if cc is not None else None
+                    en = cc.find(A + "endCxn") if cc is not None else None
+                    if st is not None and en is not None:
+                        ligs_slide.append((st.get("id"), en.get("id"), " ".join((t.text or "") for t in el.iter(A + "t"))))
                 for c in el:
                     andar(c)
 
             andar(raiz)
+            linhas.append(x.diagrama("slide %d" % i, nos_slide, ligs_slide))
             for r in rels.values():
                 if r[0] == "interno" and "/charts/" in r[1] and r[1] in nomes:
                     ts = [t.text for t in ET.fromstring(z.read(r[1])).iter() if t.tag.endswith("}v") or t.tag.endswith("}t")]
-                    linhas.append("[GRÁFICO no slide: valores/rótulos encontrados: %s]" % "; ".join(t for t in ts if t))
+                    linhas.append("> **Gráfico no slide** — valores e rótulos: %s" % celula_md("; ".join(t for t in ts if t)))
                     x.visual.append("slide %d (gráfico)" % i)
                 if r[0] == "interno" and "/diagrams/data" in r[1] and r[1] in nomes:
                     ts = [t.text for t in ET.fromstring(z.read(r[1])).iter(A + "t") if t.text]
-                    linhas.append("[SMARTART no slide: %s]" % " | ".join(ts))
+                    linhas.append("> **SmartArt no slide:** %s" % celula_md(" | ".join(ts)))
+                    linhas.append(x.diagrama("slide %d (SmartArt)" % i, *smartart(z.read(r[1]))))
                     x.visual.append("slide %d (SmartArt)" % i)
             if formas >= 6:
                 x.visual.append("slide %d (%d formas — possível diagrama)" % (i, formas))
             x.texto.append("\n## Slide %d%s%s\n%s" % (i, " — " + titulo if titulo else "", " (oculto)" if oculto else "",
-                                                      "\n\n".join(linhas)))
+                                                      "\n\n".join(l for l in linhas if l)))
             notas = [r[1] for r in rels.values() if r[0] == "interno" and "notesSlide" in r[1]]
             for n in notas:
                 if n in nomes:
@@ -729,6 +812,21 @@ def ext_pptx(path, x):
                                 ts.append(t)
                     if ts:
                         x.texto.append("### Notas do slide %d\n%s" % (i, "\n".join(ts)))
+
+
+DGM = "{http://schemas.openxmlformats.org/drawingml/2006/diagram}"
+
+
+def smartart(dados):
+    """Árvore de um SmartArt (modelo de dados): nós com texto e ligações pai → filho."""
+    raiz = ET.fromstring(dados)
+    nos = {}
+    for pt in raiz.iter(DGM + "pt"):
+        if (pt.get("type") or "node") == "node":
+            nos[pt.get("modelId")] = " ".join("".join((t.text or "") for t in pt.iter(A + "t")).split())
+    ligs = [(c.get("srcId"), c.get("destId"), "") for c in raiz.iter(DGM + "cxn")
+            if (c.get("type") or "parOf") == "parOf" and c.get("srcId") in nos and c.get("destId") in nos]
+    return nos, ligs
 
 
 def fmt_valor(v):
@@ -777,11 +875,11 @@ def ext_xlsx(path, x):
         cab = "\n## Aba \"%s\"%s — dimensão %s" % (ws.title, est, ws.dimensions)
         x.texto.append(cab)
         if ws.merged_cells.ranges:
-            x.texto.append("Células mescladas: " + ", ".join(str(r) for r in list(ws.merged_cells.ranges)))
+            x.texto.append("Células mescladas: " + ", ".join(str(r) for r in list(ws.merged_cells.ranges)) + "\n")
         if linhas:
             x.texto.append(x.tabela("aba %s" % ws.title, linhas))
         else:
-            x.texto.append("(aba vazia)")
+            x.texto.append("*(aba vazia)*")
         coms = []
         formulas = []
         for row in ws.iter_rows():
@@ -794,19 +892,19 @@ def ext_xlsx(path, x):
                     if isinstance(c.value, str) and c.value.startswith("="):
                         formulas.append([c.coordinate, c.value, fmt_valor(ws[c.coordinate].value)])
         if coms:
-            x.texto.append("Comentários de células:\n" + "\n".join(coms))
+            x.texto.append("Comentários de células:\n\n" + "\n".join(coms))
         if formulas:
             x.tabela("fórmulas da aba %s" % ws.title, [["celula", "formula", "valor_calculado"]] + formulas)
-            x.texto.append("[%d fórmulas nesta aba — lista completa em {{CSV:%d}}]" % (len(formulas), len(x.tabelas)))
+            x.texto.append("%d fórmulas nesta aba ([lista completa]({{CSV:%d}})):\n" % (len(formulas), len(x.tabelas)))
             for f in formulas[:60]:
-                x.texto.append("  %s = %s  → %s" % tuple(f))
+                x.texto.append("- `%s` = `%s` → %s" % (f[0], f[1].replace("`", "'"), celula_md(f[2])))
     with zipfile.ZipFile(path) as z:
         for n in z.namelist():
             if n.startswith("xl/media/"):
-                x.texto.append("Imagem na pasta de trabalho: " + x.img(n, os.path.basename(n), z.read(n)))
+                x.texto.append("\nImagem na pasta de trabalho: " + x.img(n, os.path.basename(n), z.read(n)))
             if re.match(r"xl/charts/chart\d+\.xml", n):
                 ts = [t.text for t in ET.fromstring(z.read(n)).iter() if (t.tag.endswith("}t") or t.tag.endswith("}f")) and t.text]
-                x.texto.append("[GRÁFICO %s: títulos/referências: %s]" % (os.path.basename(n), "; ".join(ts)))
+                x.texto.append("\n> **Gráfico %s** — títulos e referências: %s" % (os.path.basename(n), celula_md("; ".join(ts))))
                 x.visual.append("gráfico %s" % os.path.basename(n))
 
 
@@ -879,9 +977,9 @@ def ext_pdf(path, x, paginas_dest, fid):
         x.paginas_guardadas = sorted(int(re.search(r"p-(\d+)", q.stem).group(1)) for q in feitos)
         for i in x.paginas_sem_texto:
             if i in x.paginas_guardadas:
-                x.texto[inicio + i - 1] += "\n[PÁGINA SEM TEXTO — imagem guardada em fontes/paginas/%s/p-%03d.png]" % (fid, i)
+                x.texto[inicio + i - 1] += "\n\n![Página %d sem texto (imagem da página)](paginas/%s/p-%03d.png)" % (i, fid, i)
             else:
-                x.texto[inicio + i - 1] += "\n[PÁGINA SEM TEXTO — não foi possível guardar a imagem desta página]"
+                x.texto[inicio + i - 1] += "\n\n*Página sem texto: não foi possível guardar a imagem desta página.*"
         if len(x.paginas_guardadas) < len(x.paginas_sem_texto):
             x.alertas.append("páginas sem texto não guardadas (instale Poppler/pdftoppm ou pypdfium2): %s" % ", ".join(
                 str(i) for i in x.paginas_sem_texto if i not in x.paginas_guardadas))
@@ -1035,7 +1133,7 @@ def ext_email(path, x):
     msg = email.message_from_bytes(Path(path).read_bytes(), policy=email.policy.default)
     for k in ("From", "To", "Cc", "Date", "Subject"):
         if msg.get(k):
-            x.texto.append("%s: %s" % (k, msg.get(k)))
+            x.texto.append("- **%s:** %s" % (k, celula_md(msg.get(k))))
     corpo = msg.get_body(preferencelist=("plain", "html"))
     if corpo is not None:
         c = corpo.get_content()
@@ -1058,7 +1156,7 @@ def ext_msg(path, x):
     m = extract_msg.Message(str(path))
     for k, v in (("From", m.sender), ("To", m.to), ("Cc", m.cc), ("Date", m.date), ("Subject", m.subject)):
         if v:
-            x.texto.append("%s: %s" % (k, v))
+            x.texto.append("- **%s:** %s" % (k, celula_md(v)))
     x.texto.append("\n" + (m.body or ""))
 
 
@@ -1068,17 +1166,20 @@ def ext_vsdx(path, x):
         x.paginas = len(paginas)
         for n in paginas:
             raiz = ET.fromstring(z.read(n))
-            formas = []
-            ligs = []
+            textos = {}
+            pontas = {}
             for el in raiz.iter():
                 if el.tag.endswith("}Shape"):
-                    t = "".join(tt for c in el if c.tag.endswith("}Text") for tt in c.itertext()).strip()
-                    if t:
-                        formas.append("- forma %s: %s" % (el.get("ID"), " ".join(t.split())))
+                    textos[el.get("ID")] = " ".join("".join(tt for c in el if c.tag.endswith("}Text") for tt in c.itertext()).split())
                 if el.tag.endswith("}Connect"):
-                    ligs.append("- conector %s liga forma %s (%s)" % (el.get("FromSheet"), el.get("ToSheet"), el.get("FromCell")))
-            x.texto.append("\n## Página %s\nFormas com texto:\n%s\nConexões:\n%s" % (
-                re.findall(r"\d+", n)[-1], "\n".join(formas) or "(nenhuma)", "\n".join(ligs) or "(nenhuma)"))
+                    lado = "ini" if (el.get("FromCell") or "").startswith("Begin") else "fim"
+                    pontas.setdefault(el.get("FromSheet"), {})[lado] = el.get("ToSheet")
+            ligs = [(p["ini"], p["fim"], textos.get(c, "")) for c, p in pontas.items() if "ini" in p and "fim" in p]
+            nos = {k: v for k, v in textos.items() if k not in pontas}
+            num = re.findall(r"\d+", n)[-1]
+            marca = x.diagrama("página %s" % num, nos, ligs)
+            soltos = [v for k, v in nos.items() if v and not any(k in (a, b) for a, b, _ in ligs)]
+            x.texto.append("\n## Página %s\n%s%s" % (num, marca, ("\n\nOutros textos da página:\n\n" + "\n".join("- " + t for t in soltos)) if soltos else ""))
             x.visual.append("página %s (diagrama Visio)" % re.findall(r"\d+", n)[-1])
         for m in z.namelist():
             if m.startswith("visio/media/"):
@@ -1113,9 +1214,10 @@ def ext_drawio(path, x):
                 ligs.append((c.get("source"), c.get("target"), val))
             elif c.get("vertex") == "1":
                 nos[c.get("id")] = " ".join(val.split())
-        x.texto.append("\n## Diagrama %d — %s\nNós:\n%s\nLigações:\n%s" % (
-            i, d.get("name", ""), "\n".join("- %s: %s" % kv for kv in nos.items()),
-            "\n".join("- %s --> %s%s" % (nos.get(s, s), nos.get(t, t), (" [%s]" % v) if v else "") for s, t, v in ligs)))
+        marca = x.diagrama("diagrama %d (%s)" % (i, d.get("name", "")), nos, ligs)
+        soltos = [v for k, v in nos.items() if v and not any(k in (a, b) for a, b, _ in ligs)]
+        x.texto.append("\n## Diagrama %d — %s\n%s%s" % (i, d.get("name", ""), marca,
+                       ("\n\nOutros textos do diagrama:\n\n" + "\n".join("- " + t for t in soltos)) if soltos else ""))
 
 
 def extrair_fonte(f, rasc, trabalho):
@@ -1149,7 +1251,13 @@ def extrair_fonte(f, rasc, trabalho):
                 x.status = "falhou"
                 x.alertas.append("formato antigo do Office exige LibreOffice (soffice) para extração")
         elif t in ("texto", "json", "xml"):
-            x.texto.append(decodificar(p.read_bytes()))
+            conteudo = decodificar(p.read_bytes())
+            if f["ext"] in (".md", ".markdown", ".txt", ".rst", ".adoc"):
+                x.texto.append(conteudo)
+            else:
+                ling = {".json": "json", ".jsonl": "json", ".xml": "xml", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
+                        ".ini": "ini", ".cfg": "ini", ".conf": "ini", ".properties": "properties"}.get(f["ext"], "text")
+                x.texto.append(cerca(conteudo, ling))
         elif t == "csv":
             txt = decodificar(p.read_bytes())
             dial = "\t" if f["ext"] == ".tsv" else detectar_delim(txt)
@@ -1187,7 +1295,7 @@ def extrair_fonte(f, rasc, trabalho):
                            + "\n".join("- " + a for a in arqs))
             leia = dest / "00-LEIA-PRIMEIRO.md"
             if leia.exists():
-                x.texto.append("\n## 00-LEIA-PRIMEIRO da base importada\n" + leia.read_text(encoding="utf-8", errors="replace"))
+                x.texto.append("\n## 00-LEIA-PRIMEIRO da base importada\n\n" + cerca(leia.read_text(encoding="utf-8", errors="replace"), "markdown"))
             x.alertas.append("registrar como BXI em 10-bases-importadas.md")
         else:
             x.status = "falhou"
@@ -1230,9 +1338,11 @@ def cmd_extrair(a):
     trabalho = rasc / "_trabalho"
     midia_reg = ler_json(rasc / "_apoio" / "midia.json", {})
     extr_reg = ler_json(rasc / "_apoio" / "extracao.json", {})
+    dgr_reg = ler_json(rasc / "_apoio" / "diagramas.json", {})
+    versao = rasc.name.replace("_rascunho-", "")
     todos = a.todos or info.get("do_zero")
     alvos = [f for f in inv["fontes"] if f["situacao"] != "removida" and
-             (todos or f["situacao"] in ("nova", "alterada") or "guardado" not in extr_reg.get(f["id"], {}))]
+             (todos or f["situacao"] in ("nova", "alterada") or "md" not in extr_reg.get(f["id"], {}))]
     if a.fonte:
         alvos = [f for f in inv["fontes"] if f["id"] in a.fonte]
     limpar = {f["id"] for f in alvos} | {f["id"] for f in inv["fontes"] if f["situacao"] == "removida"}
@@ -1260,13 +1370,31 @@ def cmd_extrair(a):
             if f["id"] not in midia_reg[h]["fontes"]:
                 midia_reg[h]["fontes"].append(f["id"])
             mapa[chave] = midia_reg[h]["id"]
+        arq_img = {v["id"]: v["arquivo"] for v in midia_reg.values()}
         texto = "\n".join(x.texto)
         def _marca(m):
             chave, _, tipo = m.group(1).partition("|")
-            if tipo == "PAGINA":
-                return "[IMAGEM %s — imagem da página inteira]" % mapa.get(chave, "?")
-            return "[IMAGEM %s]" % mapa.get(chave, "?")
+            iid = mapa.get(chave, "?")
+            return "![%s%s](../%s)" % (iid, " — imagem da página inteira" if tipo == "PAGINA" else "", arq_img.get(iid, ""))
         texto = re.sub(r"\{\{IMG:([^}]+)\}\}", _marca, texto)
+        # diagramas com estrutura → Mermaid, com IDs DGR estáveis entre versões (fonte + local)
+        meus = {v["local"]: k for k, v in dgr_reg.items() if v["fonte"] == f["id"]}
+        maior_d = max([int(v["id"][4:]) for v in dgr_reg.values()] + [0])
+        novos = {}
+        for n_d, (local, nos, ligs) in enumerate(x.diagramas, 1):
+            chave = "%s|%s" % (f["id"], local)
+            if chave in dgr_reg:
+                did = dgr_reg[chave]["id"]
+            else:
+                maior_d += 1
+                did = "DGR-%03d" % maior_d
+            novos[chave] = {"id": did, "fonte": f["id"], "local": local, "nos": len(nos), "ligacoes": len(ligs)}
+            bloco = "\n**Diagrama %s — %s** (Mermaid gerado do arquivo: %d elementos, %d ligações)\n\n%s\n" % (
+                did, local, len(nos), len(ligs), mermaid(nos, ligs))
+            texto = texto.replace("{{DGR:%d}}" % n_d, bloco)
+        for k in meus.values():
+            dgr_reg.pop(k, None)
+        dgr_reg.update(novos)
         # tabelas: guardadas por inteiro e de forma permanente em fontes/tabelas/FNT-xxx/ (o integral pode resumir)
         tdir = rasc / "fontes" / "tabelas" / f["id"]
         shutil.rmtree(tdir, ignore_errors=True)
@@ -1278,33 +1406,49 @@ def cmd_extrair(a):
                 csv.writer(fh).writerows(linhas)
             csvs.append({"n": i, "nome": nome, "linhas": len(linhas), "csv": arq.relative_to(rasc).as_posix()})
         por_n = {c["n"]: c["csv"] for c in csvs}
-        texto = re.sub(r"\{\{CSV:(\d+)\}\}", lambda m: por_n.get(int(m.group(1)), "?"), texto)
-        cab = ("# Texto integral de %s\n# fonte: %s\n# tipo: %s | sha256: %s | modificado: %s\n"
-               "# extraído automaticamente em %s — transcrição literal, sem interpretação\n\n" % (
-                   f["id"], f["caminho"], f["tipo"], f["sha256"], f.get("modificado"), agora()))
-        integral_arq = rasc / "fontes" / "integral" / ("%s.txt" % f["id"])
-        integral_arq.write_text(cab + texto, encoding="utf-8")
+        texto = re.sub(r"\{\{CSV:(\d+)\}\}", lambda m: por_n.get(int(m.group(1)), "?").replace("fontes/", "", 1), texto)
+        texto = re.sub(r"\n{3,}", "\n\n", texto).strip()
+        # o .md da fonte: gerado pelo script, literal, com frontmatter do contrato
+        for q in (rasc / "fontes").glob(f["id"] + "-*.md"):
+            q.unlink()
+        antigo = rasc / "fontes" / "integral" / ("%s.txt" % f["id"])
+        if antigo.exists():
+            antigo.unlink()
+        nome = f["caminho"].rstrip("/").split("!/")[-1].split("/")[-1]
+        md_arq = rasc / "fontes" / ("%s-%s.md" % (f["id"], slug(Path(nome).stem, 50) or "fonte"))
+        ids_md = [f["id"]] + sorted(set(mapa.values())) + sorted(v["id"] for v in novos.values())
+        tam = {"powerpoint": "slide", "excel": "aba"}.get(f["tipo"], "página") + ("s" if (x.paginas or 0) > 1 else "")
+        cab = frontmatter(kb.nome, versao, md_arq.stem, nome, ids_md, "Conteúdo de %s convertido para Markdown pelo kb.py (literal, sem interpretação)." % nome, [f["id"]])
+        cab += "# %s — %s\n\n" % (f["id"], nome)
+        cab += "Fonte **%s** da base **%s@%s** · `%s` · %s%s · modificado em %s · SHA-256 `%s`.\n" % (
+            f["id"], kb.nome, versao, f["caminho"], f["tipo"], (" · %d %s" % (x.paginas, tam)) if x.paginas else "",
+            (f.get("modificado") or "—")[:10], f["sha256"][:16])
+        cab += "Convertido automaticamente pelo `kb.py`: o conteúdo é literal, sem interpretação%s.\n\n" % (
+            ("; tabelas completas em `tabelas/%s/`" % f["id"]) if csvs else "")
+        if x.alertas:
+            cab += "> **Avisos da conversão:** %s\n\n" % celula_md("; ".join(x.alertas))
+        md_arq.write_text(cab + texto + "\n", encoding="utf-8")
         pdir = rasc / "fontes" / "paginas" / f["id"]
         if not x.paginas_sem_texto:
             shutil.rmtree(pdir, ignore_errors=True)   # fonte alterada que deixou de ter páginas sem texto
         pags = sorted(pdir.glob("*.png")) if pdir.exists() else []
         guardado = {q.relative_to(rasc).as_posix(): sha256_arquivo(q)
-                    for q in [integral_arq] + [rasc / c["csv"] for c in csvs] + pags}
+                    for q in [md_arq] + [rasc / c["csv"] for c in csvs] + pags}
         faltas = faltas_da_extracao(f, x, texto)
         extr_reg[f["id"]] = {"caminho": f["caminho"], "tipo": f["tipo"], "status": x.status, "caracteres": len(texto),
                              "paginas": x.paginas, "tabelas": csvs, "imagens": sorted(set(mapa.values())),
                              "leitura_visual": x.visual, "paginas_sem_texto": x.paginas_sem_texto,
                              "paginas_renderizadas": [q.relative_to(rasc).as_posix() for q in pags],
                              "paginas_imagem_inteira": x.paginas_imagem, "importada": x.importada,
+                             "md": md_arq.relative_to(rasc).as_posix(), "diagramas": sorted(v["id"] for v in novos.values()),
                              "guardado": guardado, "faltas": faltas,
                              "alertas": x.alertas, "extraido_em": agora()}
         if x.paginas and x.paginas_imagem and len(x.paginas_imagem) >= 0.8 * x.paginas:
             x.alertas.append("%d de %d páginas são a imagem do slide inteiro com o texto por cima (apresentação exportada): "
-                             "o texto já está no integral; abra as imagens (kb.py mosaico) só se precisar do que existe apenas no desenho" % (len(x.paginas_imagem), x.paginas))
+                             "o texto já está no .md" % (len(x.paginas_imagem), x.paginas))
             extr_reg[f["id"]]["alertas"] = x.alertas
-        print("   %s | %d caracteres | %d tabelas | %d imagens%s%s | %s" % (
-            x.status, len(texto), len(csvs), len(set(mapa.values())),
-            (" | leitura visual: %d" % len(x.visual)) if x.visual else "",
+        print("   %s | %d caracteres | %d tabelas | %d imagens | %d diagramas Mermaid%s | %s" % (
+            x.status, len(texto), len(csvs), len(set(mapa.values())), len(novos),
             (" | ALERTAS: " + "; ".join(x.alertas)) if x.alertas else "",
             ("NÃO GUARDADO: " + "; ".join(faltas)) if faltas else "conteúdo guardado por inteiro"))
     # fontes removidas: o que precisa ser limpo
@@ -1312,28 +1456,199 @@ def cmd_extrair(a):
     for f in removidas:
         extr_reg.pop(f["id"], None)
         # o que o script gerou para a fonte removida sai do rascunho (continua na versão anterior, selada)
-        q = rasc / "fontes" / "integral" / ("%s.txt" % f["id"])
-        if q.exists():
-            q.unlink()
+        for q in [rasc / "fontes" / "integral" / ("%s.txt" % f["id"])] + list((rasc / "fontes").glob(f["id"] + "-*.md")):
+            if q.exists():
+                q.unlink()
         for d in ("tabelas", "paginas"):
             shutil.rmtree(rasc / "fontes" / d / f["id"], ignore_errors=True)
+        for k in [k for k, v in dgr_reg.items() if v["fonte"] == f["id"]]:
+            dgr_reg.pop(k)
         citam = [q.relative_to(rasc).as_posix() for q in rasc.rglob("*.md")
-                 if "importadas" not in q.relative_to(rasc).parts and re.search(r"\b%s\b" % f["id"], q.read_text(encoding="utf-8"))]
+                 if not {"importadas", "fontes"} & set(q.relative_to(rasc).parts) and q.name not in ARQUIVOS_DO_SCRIPT
+                 and re.search(r"\b%s\b" % f["id"], q.read_text(encoding="utf-8"))]
         print("REMOVIDA %s %s — citada em: %s" % (f["id"], f["caminho"], ", ".join(citam) or "nenhum arquivo"))
     for h in [h for h, v in midia_reg.items() if not v["fontes"]]:
         v = midia_reg.pop(h)
         q = rasc / v["arquivo"]
         if q.exists():
             q.unlink()
-        print("IMAGEM %s não aparece mais em nenhuma fonte: arquivo apagado; remova a linha de 08-imagens-e-diagramas.md" % v["id"])
+        print("IMAGEM %s não aparece mais em nenhuma fonte: arquivo apagado" % v["id"])
     gravar_json(rasc / "_apoio" / "midia.json", midia_reg)
     gravar_json(rasc / "_apoio" / "extracao.json", extr_reg)
-    vis = [k for k, v in extr_reg.items() if v["leitura_visual"]]
+    gravar_json(rasc / "_apoio" / "diagramas.json", dgr_reg)
+    gerar_catalogos(kb, rasc)
+    tam_sum = gerar_sumario(rasc)
     nao = [k for k, v in extr_reg.items() if v.get("faltas")]
-    print("\nResumo: %d extraídas nesta execução | com elementos visuais: %s" % (len(alvos), ", ".join(vis) or "nenhuma"))
-    print("Conteúdo NÃO guardado pelo script (transcreva em fontes/FNT-xxx-*.md ou declare LAC): %s" % (", ".join(nao) or "nenhuma fonte"))
-    print("Guardado de forma permanente: fontes/integral/ (texto), fontes/tabelas/ (CSV completos), "
-          "fontes/paginas/ (páginas sem texto) e midia/ (imagens). Detalhes em _apoio/extracao.json.")
+    print("\nResumo: %d fontes convertidas nesta execução | %d diagramas Mermaid na base" % (len(alvos), len(dgr_reg)))
+    print("Gerados pelo script: fontes/FNT-xxx-*.md, 00-LEIA-PRIMEIRO, 01-fontes, 07-tabelas, 08-imagens-e-diagramas, 10-bases-importadas.")
+    print("Conteúdo NÃO guardado (declare uma lacuna LAC em 99-cobertura.md): %s" % (", ".join(nao) or "nenhuma fonte"))
+    print("Próximo passo: ler _trabalho/sumario.md (%d KB) e escrever 02-temas.md." % max(1, tam_sum // 1024))
+
+
+ARQUIVOS_DO_SCRIPT = {"00-LEIA-PRIMEIRO.md", "01-fontes.md", "07-tabelas.md", "08-imagens-e-diagramas.md",
+                      "10-bases-importadas.md", "99-cobertura.md"}
+
+
+def frontmatter(base, versao, documento, titulo, ids, resumo, fontes="todas"):
+    return ('---\nkb_versao: "%s"\nbase: "%s"\nversao: "%s"\ndocumento: "%s"\ntitulo: "%s"\ngerado_em: "%s"\n'
+            'fontes: %s\nids: %s\nresumo: "%s"\n---\n\n' % (
+                CONTRATO, base, versao, documento, titulo.replace('"', "'"), hoje(),
+                json.dumps(fontes, ensure_ascii=False) if isinstance(fontes, list) else '"todas"',
+                json.dumps(ids, ensure_ascii=False), resumo.replace('"', "'")))
+
+
+def ler_lacunas(rasc):
+    """Lacunas declaradas em 99-cobertura.md: texto da seção e {LAC: linha}."""
+    arq = rasc / "99-cobertura.md"
+    txt = ""
+    if arq.exists():
+        m = re.search(r"(?ms)^## Lacunas declaradas\s*\n(.*?)(?=^## |\Z)", arq.read_text(encoding="utf-8"))
+        if m:
+            txt = m.group(1).strip()
+    linhas = {}
+    for ln in txt.splitlines():
+        m = re.search(r"LAC-\d{3,4}", ln)
+        if m and ln.strip().startswith("|"):      # só linhas da tabela (o comentário com o formato não conta)
+            linhas[m.group(0)] = (linhas.get(m.group(0), "") + " " + ln).strip()
+    return txt, linhas
+
+
+def gerar_catalogos(kb, rasc):
+    """00, 01, 07, 08 e 10 são gerados pelo script a partir do inventário e da extração (sem gastar token)."""
+    versao = rasc.name.replace("_rascunho-", "")
+    info = ler_json(rasc / "_apoio" / "rascunho.json", {})
+    inv = ler_json(rasc / "_apoio" / "inventario.json", {"fontes": []})
+    extr = ler_json(rasc / "_apoio" / "extracao.json", {})
+    midia = ler_json(rasc / "_apoio" / "midia.json", {})
+    dgr = ler_json(rasc / "_apoio" / "diagramas.json", {})
+    _, lacunas = ler_lacunas(rasc)
+    ativas = [f for f in inv["fontes"] if f["situacao"] != "removida"]
+    nome_de = {f["id"]: f["caminho"].rstrip("/").split("!/")[-1].split("/")[-1] for f in inv["fontes"]}
+    md_de = {fid: e.get("md") for fid, e in extr.items() if e.get("md")}
+    def link_fonte(fid):
+        return "[%s](%s)" % (celula_md(nome_de.get(fid, fid)), md_de[fid]) if md_de.get(fid) else celula_md(nome_de.get(fid, fid))
+    def escreve(nome, titulo, ids, resumo, corpo):
+        (rasc / (nome + ".md")).write_text(frontmatter(kb.nome, versao, nome, titulo, ids, resumo) + corpo, encoding="utf-8")
+    # 01-fontes
+    linhas = []
+    for f in ativas:
+        e = extr.get(f["id"], {})
+        lac = [l for l, t in lacunas.items() if re.search(r"\b%s\b" % f["id"], t)]
+        if e.get("faltas"):
+            cont = "não guardado: %s%s" % ("; ".join(e["faltas"]), (" (%s)" % ", ".join(lac)) if lac else " — PENDENTE: declarar lacuna")
+        else:
+            cont = "completo" if e else "não extraída"
+        linhas.append("| %s | %s | `%s` | %s | %s | %d | %d | %d | %s | %s |" % (
+            f["id"], link_fonte(f["id"]), celula_md(f["caminho"]), f["tipo"], e.get("paginas") or "—", len(e.get("tabelas", [])),
+            len(e.get("imagens", [])), len(e.get("diagramas", [])), f["situacao"], celula_md(cont)))
+    mud = {k: [f for f in inv["fontes"] if f["situacao"] == k] for k in ("nova", "alterada", "movida", "removida")}
+    corpo = "Catálogo das fontes da base **%s@%s** (origem: `%s`). Gerado pelo `kb.py`; cada documento está convertido em `fontes/`.\n\n" % (
+        kb.nome, versao, info.get("origem_url") or info.get("origem") or inv.get("origem", ""))
+    corpo += "## Fontes\n| ID | Documento | Caminho na origem | Tipo | Págs./slides/abas | Tabelas | Imagens | Diagramas | Situação | Conteúdo |\n|---|---|---|---|---|---|---|---|---|---|\n"
+    corpo += "\n".join(linhas) + "\n\n## O que mudou nesta versão\n"
+    if info.get("anterior"):
+        for k, rot in (("nova", "Novas"), ("alterada", "Alteradas"), ("movida", "Movidas"), ("removida", "Removidas (continuam na versão anterior)")):
+            corpo += "- **%s:** %s\n" % (rot, ", ".join("%s `%s`" % (f["id"], celula_md(f["caminho"])) for f in mud[k]) or "nenhuma")
+    else:
+        corpo += "Primeira versão da base.\n"
+    escreve("01-fontes", "Fontes", [f["id"] for f in ativas], "Catálogo de todas as fontes, com link para o Markdown de cada uma.", corpo)
+    # 07-tabelas
+    tl = []
+    for f in ativas:
+        for c in extr.get(f["id"], {}).get("tabelas", []):
+            tl.append("| %s | %d | %s | %d | [CSV](%s) |" % (f["id"], c["n"], celula_md(c["nome"]), c["linhas"], c["csv"]))
+    tabs = []
+    for q in sorted((rasc / "dados").glob("TAB-*.xlsx")):
+        meta = {}
+        try:
+            import openpyxl  # type: ignore
+            wb = openpyxl.load_workbook(q, read_only=True)
+            if "_origem" in wb.sheetnames:
+                meta = {str(r[0]): r[1] for r in wb["_origem"].iter_rows(values_only=True) if r and r[0]}
+        except Exception:
+            pass
+        tid = re.match(r"(TAB-\d{3,4})", q.name).group(1)
+        tabs.append("| %s | %s | %s | %s | [%s](dados/%s) |" % (tid, celula_md(meta.get("titulo", "")), celula_md(meta.get("fonte", "")),
+                                                            celula_md(meta.get("local na fonte", "")), q.name, q.name))
+    corpo = "Tabelas da base **%s@%s**. Cada tabela de cada fonte está completa em CSV (também aparece no `.md` da fonte).\n\n" % (kb.nome, versao)
+    corpo += "## Tabelas das fontes\n| Fonte | Nº | Tabela | Linhas | Arquivo |\n|---|---|---|---|---|\n" + ("\n".join(tl) or "| — | — | Nenhuma tabela nas fontes. | — | — |")
+    if tabs:
+        corpo += "\n\n## Tabelas em Excel (TAB)\n| ID | Título | Fonte | Local na fonte | Arquivo |\n|---|---|---|---|---|\n" + "\n".join(tabs)
+    escreve("07-tabelas", "Tabelas", [re.match(r"(TAB-\d{3,4})", q.name).group(1) for q in sorted((rasc / "dados").glob("TAB-*.xlsx"))],
+            "Catálogo das tabelas das fontes (CSV completos) e das tabelas em Excel.", corpo + "\n")
+    # 08-imagens-e-diagramas
+    ativas_ids = {f["id"] for f in ativas}
+    dl = ["| %s | %s | %s | %d | %d | %s |" % (v["id"], v["fonte"], celula_md(v["local"]), v["nos"], v["ligacoes"], link_fonte(v["fonte"]))
+          for v in sorted(dgr.values(), key=lambda v: v["id"]) if v["fonte"] in ativas_ids]
+    il = ["| %s | [%s](%s) | %s | %d KB |" % (v["id"], v["arquivo"].split("/")[-1], v["arquivo"],
+                                                    ", ".join(x for x in v["fontes"] if x in ativas_ids), max(1, v["bytes"] // 1024))
+          for v in sorted(midia.values(), key=lambda v: v["id"]) if ativas_ids & set(v["fontes"])]
+    corpo = ("Imagens e diagramas da base **%s@%s**. Os diagramas que têm estrutura no arquivo (draw.io, Visio, conectores e "
+             "SmartArt do PowerPoint) foram convertidos em Mermaid dentro do `.md` da fonte. As imagens ficam em `midia/`.\n\n" % (kb.nome, versao))
+    corpo += "## Diagramas (Mermaid)\n| ID | Fonte | Onde | Elementos | Ligações | Ver em |\n|---|---|---|---|---|---|\n" + ("\n".join(dl) or "| — | — | Nenhum diagrama com estrutura nas fontes. | — | — | — |")
+    corpo += "\n\n## Imagens\n| ID | Imagem | Fontes | Tamanho |\n|---|---|---|---|\n" + ("\n".join(il) or "| — | Nenhuma imagem nas fontes. | — | — |")
+    escreve("08-imagens-e-diagramas", "Imagens e diagramas", [v["id"] for v in dgr.values()] + [v["id"] for v in midia.values()],
+            "Catálogo dos diagramas em Mermaid e das imagens das fontes.", corpo + "\n")
+    # 10-bases-importadas
+    bases = [f for f in ativas if f["tipo"].startswith("base-")]
+    bl = ["| BXI-%03d | %s | %s | `%s` | %s |" % (i, f["tipo"], f["id"], (extr.get(f["id"], {}).get("importada") or {}).get("pasta", "—"),
+                                                (extr.get(f["id"], {}).get("importada") or {}).get("arquivos", "—")) for i, f in enumerate(bases, 1)]
+    corpo = "Bases estruturadas encontradas na origem e incluídas inteiras na base **%s@%s**, em `importadas/`.\n\n" % (kb.nome, versao)
+    corpo += "| ID | Tipo | Fonte | Pasta | Arquivos |\n|---|---|---|---|---|\n" + ("\n".join(bl) or "| — | — | — | Nenhuma base importada. | — |")
+    escreve("10-bases-importadas", "Bases importadas", ["BXI-%03d" % i for i in range(1, len(bases) + 1)],
+            "Bases do Software X-Ray ou outras bases kb encontradas na origem.", corpo + "\n")
+    # 00-LEIA-PRIMEIRO
+    opc = [n for n in ("03-entidades", "04-glossario", "05-numeros", "06-cronologia", "09-conflitos") if (rasc / (n + ".md")).exists()]
+    corpo = "Base de conhecimento **%s@%s**, gerada em %s a partir de `%s`.\n\n" % (
+        kb.nome, versao, hoje(), info.get("origem_url") or info.get("origem") or inv.get("origem", ""))
+    corpo += "# %s — base de conhecimento (%s)\n\n" % (kb.nome, versao)
+    corpo += ("Cada documento da origem está convertido em Markdown em `fontes/`, com o texto literal, as tabelas, as imagens "
+              "e os diagramas em Mermaid. Nada foi criado nem deduzido: o conteúdo é o das fontes, e cada arquivo diz de onde veio.\n\n")
+    corpo += "## Nesta versão\n- Documentos: %d (novos: %d, alterados: %d, removidos: %d)\n- Tabelas: %d · Imagens: %d · Diagramas Mermaid: %d\n\n" % (
+        len(ativas), len(mud["nova"]), len(mud["alterada"]), len(mud["removida"]), len(tl), len(il), len(dl))
+    corpo += ("## Como consultar\n| Para… | Use |\n|---|---|\n"
+              "| Visão geral e mapa dos assuntos | `02-temas.md` |\n"
+              "| Lista dos documentos, com link para cada um | `01-fontes.md` |\n"
+              "| Ler um documento | `fontes/FNT-xxx-*.md` |\n"
+              "| Tabelas completas | `07-tabelas.md` e `fontes/tabelas/` |\n"
+              "| Diagramas e imagens | `08-imagens-e-diagramas.md` e `midia/` |\n"
+              "| Bases incluídas (Software X-Ray, outras kb) | `10-bases-importadas.md` e `importadas/` |\n"
+              "| O que não deu para ler | `99-cobertura.md` |\n"
+              "| Todos os IDs em formato de máquina | `_apoio/indice.json` |\n")
+    corpo += "".join("| Registros: %s | `%s.md` |\n" % (n[3:], n) for n in opc)
+    corpo += ("\n## Regras\n- Ao usar esta base, cite `%s@%s` e os IDs (ex.: `[FNT-004 slide 3]`).\n"
+              "- Esta versão é selada e somente leitura; as versões estão em `../VERSOES.md`.\n" % (kb.nome, versao))
+    escreve("00-LEIA-PRIMEIRO", "Leia primeiro", [], "Porta de entrada da base: o que ela contém e como consultar.", corpo)
+
+
+def gerar_sumario(rasc):
+    """Sumário curto de cada fonte (títulos e começo do texto) para o Claude escrever 02-temas.md sem ler tudo."""
+    inv = ler_json(rasc / "_apoio" / "inventario.json", {"fontes": []})
+    extr = ler_json(rasc / "_apoio" / "extracao.json", {})
+    partes = ["# Sumário das fontes (para escrever 02-temas.md)", "",
+              "Para cada fonte: títulos das seções e o começo do texto. O conteúdo completo está no .md indicado.", ""]
+    for f in inv["fontes"]:
+        e = extr.get(f["id"], {})
+        if f["situacao"] == "removida" or not e.get("md") or not (rasc / e["md"]).exists():
+            continue
+        t = sem_frontmatter((rasc / e["md"]).read_text(encoding="utf-8"))
+        i = t.find("\nConvertido automaticamente")
+        corpo = t[t.find("\n", i + 1) + 1:] if i >= 0 else t
+        tits = [l.strip() for l in corpo.splitlines() if re.match(r"#{2,3} ", l) and not re.match(r"#{2,3} (Página \d+|Notas do slide \d+)\s*$", l.strip())]
+        partes.append("## %s — `%s` (%s, %s) — %s" % (f["id"], f["caminho"], f["tipo"], e.get("md"), f["situacao"]))
+        if len(tits) > 40:
+            tits = tits[:40] + ["… e mais %d títulos" % (len(tits) - 40)]
+        partes += ["- " + l.lstrip("#").strip() for l in tits]
+        limpo = re.sub(r"(`{3,})[^\n]*\n[\s\S]*?\n\1`*|!\[[^\]]*\]\([^)]*\)", " ", corpo)
+        limpo = [l for l in limpo.splitlines() if l.strip() and not re.match(r"\s*(#|\||>|\*\*Tabela|\*\*Diagrama)", l)]
+        trecho = " ".join(" ".join(limpo).split())[:300]
+        if trecho:
+            partes.append("> " + trecho + ("…" if len(trecho) == 300 else ""))
+        partes.append("")
+    (rasc / "_trabalho").mkdir(exist_ok=True)
+    arq = rasc / "_trabalho" / "sumario.md"
+    arq.write_text("\n".join(partes), encoding="utf-8")
+    return arq.stat().st_size
 
 
 def cmd_renderizar(a):
@@ -1617,25 +1932,23 @@ def cmd_cobertura(a):
     kb = KB(a.base)
     rasc = kb.exigir_rascunho()
     versao = kb.versao_rascunho()
+    gerar_catalogos(kb, rasc)
     indice = cmd_consolidar(a, silencioso=True)
     inv = ler_json(rasc / "_apoio" / "inventario.json")
     extr = ler_json(rasc / "_apoio" / "extracao.json", {})
     midia = ler_json(rasc / "_apoio" / "midia.json", {})
     pend = []
     arq99 = rasc / "99-cobertura.md"
-    lacunas_txt = ""
-    if arq99.exists():
-        t = arq99.read_text(encoding="utf-8")
-        m = re.search(r"(?ms)^## Lacunas declaradas\s*\n(.*?)(?=^## |\Z)", t)
-        if m:
-            lacunas_txt = m.group(1).strip()
-    lacunas = set(re.findall(r"LAC-\d{3,4}", lacunas_txt))
+    lacunas_txt, lacunas_linhas = ler_lacunas(rasc)
+    lacunas = set(lacunas_linhas)
     for l in lacunas:
         indice.setdefault(l, {"id": l, "tipo": "LAC", "arquivo": "99-cobertura.md"})
     # textos para busca de citações
     mds = [q for q in rasc.rglob("*.md") if not {"importadas", "_trabalho"} & set(q.relative_to(rasc).parts)]
     textos = {q.relative_to(rasc).as_posix(): q.read_text(encoding="utf-8") for q in mds}
-    tudo = "\n".join(re.sub(r"BXI-\d{3,4}\s*[:\s]\s*[A-Z]{2,4}-\d{3,4}", "", t) for k, t in textos.items() if k != "99-cobertura.md")
+    # o conteúdo das fontes (fontes/*.md) é literal: um código parecido com um ID dentro de um documento não é citação
+    tudo = "\n".join(re.sub(r"BXI-\d{3,4}\s*[:\s]\s*[A-Z]{2,4}-\d{3,4}", "", t) for k, t in textos.items()
+                     if k != "99-cobertura.md" and not k.startswith("fontes/"))
     linhas_fontes = {}
     for k in textos:
         if k == "01-fontes.md" or re.match(r"01-fontes-.*\.md$", k):
@@ -1654,15 +1967,14 @@ def cmd_cobertura(a):
         e = extr.get(fid, {})
         if f["situacao"] == "removida":
             if detalhe or integral or any((rasc / "fontes" / d / fid).exists() for d in ("tabelas", "paginas")):
-                pend.append("%s foi removida da origem, mas ainda tem arquivos em fontes/" % fid)
-            outros = [k for k, t in textos.items() if k not in ("01-fontes.md", "99-cobertura.md") and re.search(r"\b%s\b" % fid, t)]
+                pend.append("%s foi removida da origem, mas ainda tem arquivos em fontes/ (rode kb.py extrair)" % fid)
+            outros = [k for k, t in textos.items() if Path(k).name not in ARQUIVOS_DO_SCRIPT and not k.startswith("fontes/")
+                      and re.search(r"\b%s\b" % fid, t)]
             if outros:
                 pend.append("%s foi removida da origem, mas ainda é citada em: %s" % (fid, ", ".join(outros)))
-            if fid not in linhas_fontes or "removida" not in linhas_fontes[fid].lower():
-                pend.append("%s removida: marcar a linha em 01-fontes.md como 'removida em %s'" % (fid, versao))
             linhas_tab.append("| %s | %s | removida | — | — |" % (fid, f["caminho"]))
             continue
-        lac = re.findall(r"LAC-\d{3,4}", linhas_fontes.get(fid, ""))
+        lac = sorted(l for l, t in lacunas_linhas.items() if re.search(r"\b%s\b" % fid, t))
         ok = True
         if fid not in linhas_fontes:
             pend.append("%s (%s) não está em 01-fontes.md" % (fid, f["caminho"]))
@@ -1672,7 +1984,7 @@ def cmd_cobertura(a):
         if not e:
             pend.append("%s (%s) sem extração (rode kb.py extrair)" % (fid, f["caminho"]))
             ok = False
-        elif "guardado" not in e:
+        elif "guardado" not in e or "md" not in e:
             pend.append("%s extraída por uma versão antiga do script (rode kb.py extrair --fonte %s)" % (fid, fid))
             ok = False
         else:
@@ -1692,9 +2004,9 @@ def cmd_cobertura(a):
                     pend.append("%s: base importada incompleta em %s (%d de %d arquivos; rode kb.py extrair --fonte %s)" % (
                         fid, imp["pasta"], n, imp["arquivos"], fid))
                     ok = False
-            if e.get("faltas") and not detalhe and not lac:
-                pend.append("%s (%s): o script não conseguiu guardar todo o conteúdo (%s) — transcreva o que faltou em "
-                            "fontes/%s-<slug>.md ou declare uma lacuna LAC" % (fid, f["caminho"], "; ".join(e["faltas"]), fid))
+            if e.get("faltas") and not lac:
+                pend.append("%s (%s): o script não conseguiu guardar todo o conteúdo (%s) — declare uma lacuna em "
+                            "99-cobertura.md (| LAC-xxx | o que faltou | %s | motivo |)" % (fid, f["caminho"], "; ".join(e["faltas"]), fid))
                 ok = False
         if f["tipo"].startswith("base-") and not re.search(r"BXI-\d{3}[^\n]*%s|%s[^\n]*BXI-\d{3}" % (fid, fid), textos.get("10-bases-importadas.md", "")):
             pend.append("%s é uma base importada e não está registrada em 10-bases-importadas.md (BXI)" % fid)
@@ -1702,10 +2014,9 @@ def cmd_cobertura(a):
         cit = len(re.findall(r"\b%s\b" % fid, tudo))
         linhas_tab.append("| %s | %s | %s | %s | %s |" % (fid, f["caminho"], f["situacao"], e.get("status", "—"),
                                                           ("coberta" if ok else "PENDENTE") + (" (%s)" % ", ".join(lac) if lac else "") + " · %d citações" % cit))
-    # imagens: todas ficam guardadas em midia/ (garantia de não perda); descrever em 08 só as que têm conteúdo
+    # imagens: todas ficam guardadas em midia/ e listadas em 08 pelo script (garantia de não perda)
     ativas_ids = {f["id"] for f in inv["fontes"] if f["situacao"] != "removida"}
     ids_midia = set()
-    nao_descritas = []
     for h, v in midia.items():
         if not ativas_ids & set(v["fontes"]):
             continue
@@ -1715,8 +2026,6 @@ def cmd_cobertura(a):
             pend.append("imagem guardada pelo script sumiu: %s (rode kb.py extrair --fonte %s)" % (v["arquivo"], " ".join(v["fontes"])))
         elif sha256_arquivo(q) != h:
             pend.append("imagem guardada pelo script foi alterada: %s (rode kb.py extrair --fonte %s)" % (v["arquivo"], " ".join(v["fontes"])))
-        if v["id"] not in indice:
-            nao_descritas.append(v)
     for q in (rasc / "midia").glob("*"):
         mid = re.match(r"((?:IMG|DGR)-\d{3,4})", q.name)
         if mid and mid.group(1).startswith("IMG-") and mid.group(1) not in ids_midia:
@@ -1755,11 +2064,10 @@ def cmd_cobertura(a):
             pend.append("%s sem frontmatter do contrato" % k)
         elif not re.search(r'(?m)^versao:\s*"?%s"?\s*$' % versao, t[:800]):
             pend.append("%s com 'versao' diferente de %s no frontmatter" % (k, versao))
-    obrig = ["00-LEIA-PRIMEIRO", "01-fontes", "02-temas", "03-entidades", "04-glossario", "05-numeros", "06-cronologia",
-             "07-tabelas", "08-imagens-e-diagramas", "09-conflitos", "10-bases-importadas"]
+    obrig = ["00-LEIA-PRIMEIRO", "01-fontes", "02-temas", "07-tabelas", "08-imagens-e-diagramas", "10-bases-importadas"]
     for o in obrig:
         if o + ".md" not in textos:
-            pend.append("arquivo obrigatório ausente: %s.md" % o)
+            pend.append("arquivo obrigatório ausente: %s.md%s" % (o, " (escrito pelo Claude a partir de _trabalho/sumario.md)" if o == "02-temas" else ""))
     ativas = [f for f in inv["fontes"] if f["situacao"] != "removida"]
     cobertas = sum(1 for l in linhas_tab if "| coberta" in l)
     corpo = """---
@@ -1790,19 +2098,11 @@ Cobertura da base **%s@%s** (gerado por `kb.py cobertura` em %s; a seção "Lacu
 ## Pendências
 %s
 
-## Imagens guardadas sem descrição
-%s
-
 ## Lacunas declaradas
 %s
 """ % (CONTRATO, kb.nome, versao, hoje(), json.dumps(sorted(lacunas)), kb.nome, versao, agora(), len(ativas), cobertas,
        ", ".join("%s=%d" % kv for kv in sit.items()), len(indice), len(pend), "\n".join(linhas_tab),
        "\n".join("- PENDENTE: " + p for p in pend) or "Nenhuma.",
-       ("%d imagens estão guardadas em midia/ sem descrição em 08-imagens-e-diagramas.md (logos, ícones, fotos "
-        "ou imagens cujo conteúdo já está no texto). Nada se perdeu: o arquivo original está na base.\n\n"
-        "| Imagem | Arquivo | Fontes |\n|---|---|---|\n" % len(nao_descritas)
-        + "\n".join("| %s | `%s` | %s |" % (v["id"], v["arquivo"], ", ".join(v["fontes"])) for v in sorted(nao_descritas, key=lambda v: v["id"])))
-       if nao_descritas else "Nenhuma.",
        lacunas_txt or "Nenhuma.\n\n<!-- Formato: | LAC-001 | O que não pôde ser lido | Fonte | Motivo | -->")
     arq99.write_text(corpo, encoding="utf-8")
     print("Cobertura %s: %d/%d fontes ativas cobertas | %d pendências" % (versao, cobertas, len(ativas), len(pend)))

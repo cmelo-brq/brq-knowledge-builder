@@ -1,60 +1,44 @@
-# Leitura de cada tipo de fonte
+# Conversão de cada tipo de fonte
 
-O `kb.py extrair` faz a parte mecânica e guarda tudo o que consegue ler (texto, tabelas completas,
-páginas sem texto, imagens). Este guia diz o que fazer quando a extração automática não basta. Regra
-geral: **leia o texto integral inteiro, uma vez**. Olhe uma imagem só quando o conteúdo existe apenas nela
-(ver "Leitura visual"). O que o script não conseguiu guardar aparece em `faltas`, em `_apoio/extracao.json`.
+O `kb.py extrair` converte cada fonte em `fontes/FNT-xxx-<nome>.md` sozinho. Você não precisa ler nem
+corrigir esses arquivos. Este guia mostra o que o script faz com cada formato e o que fazer quando ele
+**não** consegue guardar o conteúdo: a fonte aparece em `faltas` (em `_apoio/extracao.json`), no resumo
+do `extrair` e como pendência no `cobertura`.
 
-| Tipo | O que o script extrai | O que você ainda faz |
+| Tipo | O que vai para o `.md` | Se não der certo |
 |---|---|---|
-| Word (.docx) | Títulos (`#`), parágrafos, listas, tabelas, imagens no lugar, cabeçalhos/rodapés, notas, comentários, metadados | Conferir tabelas mescladas; ler as imagens; caixas de texto e formas desenhadas podem faltar → renderize se houver dúvida |
-| Excel (.xlsx/.xlsm) | Cada aba completa em CSV (abas ocultas marcadas), células mescladas, comentários, fórmulas (CSV próprio), imagens, títulos dos gráficos | Abas principais de dados viram TAB; fórmulas são regras do negócio: cite o CSV delas nos temas; gráficos: só renderize se os valores não estiverem nas abas |
-| PowerPoint (.pptx) | Título e texto de cada slide (ordem da apresentação, slides ocultos marcados), tabelas, imagens, notas do apresentador, SmartArt, dados de gráficos | Slides marcados como diagrama: renderize (`kb.py renderizar`) e transcreva para Mermaid só se o texto extraído não mostrar as ligações; notas do apresentador são conteúdo |
-| PDF | Texto por página, imagens por página; páginas sem texto guardadas como imagem em `fontes/paginas/` (exige Poppler ou pypdfium2) | Páginas digitalizadas: leia a imagem e transcreva em `fontes/FNT-xxx-<slug>.md` (é OCR feito por você; marque `[lido da imagem]`); tabelas de PDF: transcreva em CSV e gere TAB |
-| .doc / .xls / .ppt / .rtf | Convertidos com LibreOffice e extraídos como os atuais | Sem LibreOffice: lacuna ou peça ao usuário o arquivo salvo no formato novo |
-| OpenDocument (.odt/.ods/.odp) | Títulos, parágrafos, tabelas/abas, imagens | Como Word/Excel |
-| E-mail (.eml/.msg) | Remetente, destinatários, data, assunto, corpo; anexos viram fontes próprias | Registrar a data como EVT quando houver decisão/compromisso; `.msg` exige `extract-msg` |
-| HTML / páginas do SharePoint | Texto, títulos, tabelas, referências de imagens | Imagens externas não são baixadas: registre a referência |
-| CSV / TSV | Tabela completa | Vira TAB |
-| JSON / XML / YAML / texto | Conteúdo literal | Estruturas de dados com muitos registros: considerar uma TAB |
-| Imagem (.png/.jpg/…) | Copiada para `midia/` | Ver a imagem; descrever em `08` só o visível; transcrever o texto; diagrama → Mermaid (DGR); gráfico → NUM/TAB |
-| SVG | Copiado para `midia/` + textos | Se for diagrama, registre como DGR apontando o arquivo |
-| Visio (.vsdx) | Texto das formas e conexões por página | Renderize (LibreOffice) e transcreva para Mermaid |
-| draw.io (.drawio) | Nós e ligações com rótulos | Transcreva direto para Mermaid (DGR) |
-| .zip | Lista de itens; cada item vira uma fonte própria | A linha do .zip em `01-fontes` aponta os itens |
-| .rar / .7z / .tar | Não abertos | Peça o conteúdo descompactado ou declare LAC |
-| Áudio / vídeo | Não transcritos | Lacuna LAC, a menos que exista transcrição junto |
-| Base do Software X-Ray (`xray_versao` no `00-LEIA-PRIMEIRO.md`), em pasta ou em .zip | Copiada inteira para `importadas/` | Registrar BXI; ler `00-LEIA-PRIMEIRO` e `01-visao-geral`; citar itens como `[BXI-001 RN-012]` |
-| Outra base do BRQ Knowledge Builder (`kb-*`) | Copiada a versão atual para `importadas/` | Igual à do Software X-Ray; não misture os IDs dela com os desta base |
+| Word (.docx) | Títulos, parágrafos, listas, tabelas, imagens no lugar, cabeçalhos/rodapés, notas, comentários, metadados | — |
+| Excel (.xlsx/.xlsm) | Cada aba como tabela (até 400 linhas; CSV completo), abas ocultas marcadas, células mescladas, comentários, fórmulas (CSV próprio), imagens, títulos dos gráficos | `pip install openpyxl` |
+| PowerPoint (.pptx) | Cada slide com título e tópicos, tabelas, imagens, notas do apresentador, dados de gráficos; formas ligadas por conectores e SmartArt viram **Mermaid** | — |
+| PDF | Texto por página e imagens; páginas sem texto (escaneadas) guardadas como imagem e linkadas | `pip install pypdf`; para guardar páginas escaneadas, Poppler (`pdftoppm`) ou `pip install pypdfium2` |
+| .doc / .xls / .ppt / .rtf | Convertidos com LibreOffice e tratados como os formatos novos | Instale o LibreOffice ou peça o arquivo salvo no formato novo; senão, lacuna |
+| OpenDocument (.odt/.ods/.odp) | Títulos, parágrafos, tabelas/abas, imagens | — |
+| E-mail (.eml/.msg) | Remetente, destinatários, data, assunto e corpo; anexos viram fontes próprias | `.msg`: `pip install extract-msg` |
+| HTML / páginas do SharePoint | Texto, títulos, listas, tabelas, referências de imagens | Imagens externas não são baixadas |
+| CSV / TSV | Tabela (até 400 linhas; CSV completo) | — |
+| JSON / XML / YAML / config | Conteúdo literal em bloco de código | — |
+| Texto / Markdown | Conteúdo literal | — |
+| Imagem (.png/.jpg/…) / SVG | Copiada para `midia/` e linkada (SVG: também os textos) | — |
+| Visio (.vsdx) | Cada página vira **Mermaid** (formas e conectores) + textos soltos | — |
+| draw.io (.drawio) | Cada diagrama vira **Mermaid** (nós e ligações com rótulos) + textos soltos | Diagrama compactado ilegível: lacuna |
+| .zip | Lista de itens; cada item vira uma fonte própria | — |
+| .rar / .7z / .tar | Não abertos | Peça o conteúdo descompactado; senão, lacuna |
+| Áudio / vídeo | Não transcritos | Lacuna, a menos que exista transcrição junto |
+| Base do Software X-Ray ou outra base kb | Copiada inteira para `importadas/` e listada em `10-bases-importadas` | — |
 
-## Apresentações exportadas em PDF
-Muitos PDFs de apresentação (PowerPoint, Google Slides, Canva, Figma) trazem em cada página **a imagem do slide
-inteiro** e o texto por cima. O `extrair` reconhece esse padrão, marca a imagem como
-`[IMAGEM IMG-xxx — imagem da página inteira]` e avisa. Nesse caso:
-- O conteúdo escrito vem do texto integral; não transcreva a imagem de novo e não descreva essas imagens.
-- Só abra os slides (`kb.py mosaico --fonte FNT-xxx`) quando o texto sozinho não fizer sentido, por exemplo
-  um cronograma de barras ou um organograma cujas ligações só existem no desenho. Nesse caso, olhe só
-  esses slides.
-- As imagens ficam na base mesmo sem descrição: servem para reaproveitar o slide num relatório ou numa apresentação.
+Depois de instalar o que faltava, rode `kb.py extrair --base <base> --fonte FNT-xxx` só para aquela fonte.
+O que continuar sem solução vira lacuna em `99-cobertura.md`: `| LAC-001 | o que não pôde ser lido | FNT-xxx | motivo |`.
 
-## Leitura visual (imagens e páginas)
-Olhe uma imagem só quando o conteúdo existe apenas nela: imagem que é a própria fonte, página escaneada,
-diagrama ou gráfico sem os dados no texto. Não olhe logos, ícones, fotos decorativas nem imagens repetidas.
-- Use a ferramenta de leitura de imagens para ver o arquivo.
-- Escreva o que **se vê**: elementos, rótulos, setas, legendas, valores. Não interprete a intenção.
-- Texto ilegível: `[ilegível]`. Parte cortada: `[cortado na imagem]`.
-- Diagrama → Mermaid só com o que está desenhado: mesmos rótulos, mesmas ligações, mesmo sentido das setas.
-  Se o desenho não cabe no Mermaid (mapa, planta, layout livre), descreva em texto e deixe a imagem original como referência.
+## O que o script não faz (de propósito, para ser rápido)
+- **Não lê imagens.** Fotos, prints, páginas escaneadas e diagramas que são só desenho (sem estrutura no
+  arquivo) ficam guardados e linkados no `.md`, mas o texto dentro deles não é transcrito.
+- **Não interpreta.** O `.md` é literal: não corrige, não resume, não mascara dados sensíveis.
 
-## Documentos grandes
-- Texto integral com mais de ~3.000 linhas: leia por partes (offset/limit) até o fim. Não pare no começo.
-- Tabelas longas aparecem resumidas no integral, com o caminho do CSV completo em `fontes/tabelas/`: não é
-  preciso ler o CSV inteiro para montar o índice; leia o cabeçalho e algumas linhas.
-- Transcrição complementar (`fontes/FNT-xxx-*.md`) com mais de ~1.500 linhas: divida em partes
-  (`FNT-007-relatorio-parte-2.md`), cada parte com frontmatter próprio; o título `# FNT-007 — …` fica só na primeira.
+Se o usuário pedir que uma imagem ou página escaneada específica seja lida, abra a imagem, transcreva o
+que se vê num tema (`temas/TEM-xxx-*.md`) com a citação `[FNT-xxx p.N, lido da imagem]` e diga isso a ele.
+Nunca edite o `.md` gerado pelo script.
 
-## Duplicatas
-- Mesmo arquivo em duas pastas (mesmo SHA-256): as duas são fontes; leia só uma e, na linha da segunda em
-  `01-fontes`, diga "Conteúdo idêntico a FNT-004 (mesmo SHA-256)".
-- Versões diferentes do mesmo documento (`contrato_v1`, `contrato_v2`): ambas entram; diferenças relevantes
-  entre elas viram CNF, com as datas de cada uma.
+## Duplicatas e versões
+- Mesmo arquivo em duas pastas (mesmo SHA-256): as duas são fontes, cada uma com seu `.md`.
+- Versões diferentes do mesmo documento (`contrato_v1`, `contrato_v2`): ambas entram; no `02-temas.md`,
+  aponte as duas.

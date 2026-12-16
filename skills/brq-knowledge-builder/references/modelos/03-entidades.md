@@ -1,5 +1,5 @@
 ---
-kb_versao: "1.0"
+kb_versao: "1.1"
 base: "kb-<nome>"
 versao: "vNNN"
 documento: "03-entidades"

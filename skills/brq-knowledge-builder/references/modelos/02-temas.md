@@ -1,19 +1,27 @@
 ---
-kb_versao: "1.0"
+kb_versao: "1.1"
 base: "kb-<nome>"
 versao: "vNNN"
 documento: "02-temas"
 titulo: "Temas"
 gerado_em: "AAAA-MM-DD"
-fontes: ["FNT-001"]
-ids: ["TEM-001..TEM-0NN"]
-resumo: "Lista dos assuntos tratados nas fontes, com o resumo factual de cada um."
+fontes: "todas"
+ids: ["TEM-001", "TEM-002"]
+resumo: "Visão geral da base e mapa dos assuntos, com links para onde cada um aparece nas fontes."
 ---
 
-Temas encontrados nas fontes da base **kb-<nome>@vNNN**. Os temas vêm da estrutura das próprias fontes
-(títulos, pastas, assuntos recorrentes); não são uma classificação inventada.
+Visão geral e temas da base **kb-<nome>@vNNN**. Escrito a partir dos títulos e do começo de cada fonte
+(`_trabalho/sumario.md`); o conteúdo completo está nos `.md` em `fontes/`.
 
-## Índice
-| ID | Tema | Resumo factual (1–2 frases) | Fontes | Arquivo |
-|---|---|---|---|---|
-| TEM-001 | | | FNT-001, FNT-004 | `temas/TEM-001-<slug>.md` |
+## Visão geral
+<3 a 8 frases, só fatos das fontes, com citação: do que trata o conjunto de documentos, que tipos de
+documento existem (contratos, atas, planilhas de custo…), o período coberto se as fontes disserem.>
+
+## Temas
+| ID | Tema | Do que trata (1 frase, das fontes) | Onde está |
+|---|---|---|---|
+| TEM-001 | Orçamento | Valores previstos e custos por item [FNT-004 "Escopo"] | [FNT-004 "Escopo"](fontes/FNT-004-plano.md), [FNT-006 aba "Custos"](fontes/FNT-006-custos.md) |
+| TEM-002 | Fluxo de aprovação | Etapas do pedido até a compra [FNT-001 slide 1] | [FNT-001 slide 1](fontes/FNT-001-apresentacao.md) (DGR-001) |
+
+<!-- Os temas vêm dos títulos e assuntos das próprias fontes; não invente classificação. Numa nova versão,
+mantenha os IDs dos temas que continuam e só acrescente ou atualize o que mudou. -->

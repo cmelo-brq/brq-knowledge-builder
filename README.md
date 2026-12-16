@@ -4,9 +4,10 @@
 
 **Uma pasta cheia de documentos vira uma base que o Claude consulta.**
 
-Você aponta uma pasta, no seu computador ou no SharePoint. A skill lê tudo o que está lá dentro (Word, Excel,
-PowerPoint, PDF, e-mails, imagens, diagramas, .zip e todas as subpastas) e organiza numa base de conhecimento:
-cada informação no seu lugar e com a indicação do documento e da página de onde veio. Depois, é só perguntar.
+Você aponta uma pasta, no seu computador ou no SharePoint. A skill converte tudo o que está lá dentro (Word, Excel,
+PowerPoint, PDF, e-mails, imagens, diagramas, .zip e todas as subpastas) numa base de conhecimento em Markdown:
+um arquivo por documento, com tabelas, imagens e diagramas em Mermaid, catálogos com links e o mapa dos assuntos.
+Depois, é só perguntar.
 
 A skill **não inventa nada**: só registra o que está escrito. A pasta de origem **nunca é alterada**.
 
@@ -14,12 +15,13 @@ A skill **não inventa nada**: só registra o que está escrito. A pasta de orig
 
 | Vantagem | Na prática |
 |---|---|
-| **Resposta mais rápida** | A informação já está organizada por assunto. Você pergunta em vez de abrir dezenas de arquivos. |
+| **Geração rápida** | Um script converte os documentos e monta os catálogos sem gastar token. O Claude só escreve a visão geral e o mapa dos assuntos. |
+| **Resposta mais rápida** | Tudo está em Markdown e organizado por assunto. Você pergunta em vez de abrir dezenas de arquivos. |
 | **Menos tokens, menor custo** | O Claude não relê todos os PDFs e planilhas a cada pergunta: lê só o trecho da base que responde. A economia cresce com o tamanho da pasta e com o número de perguntas. |
 | **Resposta que dá para conferir** | Toda informação aponta o documento e o local exato: página, slide, aba ou célula. |
-| **Nada se perde** | Uma verificação confere se todo documento foi lido. O que não deu para ler aparece com o motivo. |
+| **Nada se perde** | O script guarda todo o conteúdo e confere, com código de verificação, que nada sumiu nem mudou. O que não deu para ler aparece com o motivo. |
 | **Histórico que não muda** | Cada geração vira uma versão fechada (`v001`, `v002`…), somente leitura e com selo de verificação. Se alguém alterar um arquivo, o selo acusa. |
-| **Documentos protegidos** | A origem só é lida. Senhas, tokens e dados pessoais sensíveis aparecem mascarados. A base fica na pasta que você escolher. |
+| **Documentos protegidos** | A origem só é lida. A base fica na pasta que você escolher e tem o mesmo conteúdo dos documentos: compartilhe com o mesmo cuidado. |
 
 ## Exemplo do começo ao fim (caso fictício)
 
@@ -27,14 +29,14 @@ O projeto Atlas tem uma pasta no SharePoint com 120 arquivos: contratos, atas, p
 apresentações de status e e-mails.
 
 1. **Você pede:** "Gere a base de conhecimento kb-projeto-atlas a partir da pasta do projeto Atlas."
-2. **A skill lê** os 120 arquivos: um script guarda o conteúdo de cada um sem perda (texto, tabelas, páginas escaneadas, imagens) e o Claude monta o índice da base ao lado da pasta, sem mexer nela.
-3. **Você recebe** `kb-projeto-atlas@v001`: 14 temas, 210 números, 85 datas, 32 tabelas em Excel, 3 divergências
-   entre documentos e 2 arquivos que não deram para ler, com o motivo.
+2. **A skill converte** os 120 arquivos em Markdown ao lado da pasta, sem mexer nela, e o Claude escreve o mapa dos assuntos.
+3. **Você recebe** `kb-projeto-atlas@v001`: 118 documentos em Markdown, 46 tabelas, 9 diagramas em Mermaid, 14 temas
+   e 2 arquivos que não deram para ler, com o motivo.
 4. **Você pergunta**, num chat com acesso à base:
 
 | Pergunta | Tipo de resposta |
 |---|---|
-| Qual é o orçamento aprovado do projeto? | R$ 2,4 milhões (CAPEX 2026), segundo o plano do projeto `[FNT-004 p.2]`. Atenção: a apresentação de março cita R$ 2,5 milhões `[FNT-031 slide 3]`; a base registra os dois `[CNF-001]`. |
+| Qual é o orçamento aprovado do projeto? | R$ 2,4 milhões (CAPEX 2026), segundo o plano do projeto `[FNT-004 p.2]`. Atenção: a apresentação de março cita R$ 2,5 milhões `[FNT-031 slide 3]`. |
 | Quais prazos foram adiados? | O go-live passou de 30/06/2027 para 31/07/2027, decidido na reunião de 10/03/2026 `[FNT-012 p.1]`. |
 | Quem é o responsável pela migração de dados? | Nenhum documento da pasta informa. A base diz quando não sabe, em vez de inventar. |
 | O que mudou entre a v001 e a v002? | 3 documentos novos, 1 alterado (o cronograma) e 1 removido; lista em `01-fontes.md` e `VERSOES.md`. |
@@ -99,19 +101,17 @@ depois do selo, e o `proteger` devolve a trava de somente leitura quando a base 
 
 | Arquivo | Conteúdo |
 |---|---|
-| `00-LEIA-PRIMEIRO.md` | Porta de entrada: o que a base cobre e como consultar |
-| `01-fontes.md` + `fontes/` | Lista dos documentos com o resumo de cada um; texto integral, tabelas completas em CSV e páginas escaneadas, guardados pelo script |
-| `02-temas.md` + `temas/` | Cada assunto: resumo e onde está nos documentos, com a fonte |
-| `03-entidades.md` | Pessoas (por papel), áreas, empresas, sistemas, projetos |
-| `04-glossario.md` | Termos e siglas definidos nos documentos |
-| `05-numeros.md` | Todos os números, com unidade, data-base e fonte |
-| `06-cronologia.md` | Eventos, prazos e marcos |
-| `07-tabelas.md` + `dados/*.xlsx` | Tabelas completas em Excel, e `registros.xlsx` com todos os catálogos |
-| `08-imagens-e-diagramas.md` + `midia/` | Todas as imagens originais; descrição fiel das que têm conteúdo e diagramas em Mermaid |
-| `09-conflitos.md` | Onde os documentos discordam, lado a lado |
+| `00-LEIA-PRIMEIRO.md` | Porta de entrada: o que a base contém e como consultar |
+| `01-fontes.md` + `fontes/` | Lista dos documentos, com link para cada um convertido em Markdown (`fontes/FNT-xxx-<nome>.md`) |
+| `02-temas.md` | Visão geral e mapa dos assuntos, com links para onde cada um aparece |
+| `07-tabelas.md` + `fontes/tabelas/` | Todas as tabelas, completas em CSV (e em Excel, quando pedido) |
+| `08-imagens-e-diagramas.md` + `midia/` | Diagramas convertidos em Mermaid e todas as imagens originais |
 | `10-bases-importadas.md` + `importadas/` | Bases do Software X-Ray encontradas, incluídas inteiras |
-| `99-cobertura.md` | O que foi lido, o que não deu e quais imagens ficaram sem descrição |
+| `99-cobertura.md` | O que foi lido e o que não deu, com o motivo |
 | `_apoio/` | Arquivos de máquina (inventário, índice, manifesto) |
+
+Sob pedido, a base pode ter também registros de pessoas e áreas, termos, números, datas e divergências entre
+documentos (`03` a `06` e `09`). Esses exigem que o Claude leia todos os documentos, então demoram mais.
 
 ## Família de skills BRQ
 
